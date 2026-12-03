@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Regression suite for the safety hooks. Run after any edit to .claude/hooks or .claude/allow-apply.
+# Usage: tests/guard-tests.sh     (exit 0 when every case matches)
+cd "$(dirname "$0")/.." || exit 1
+P=$(mktemp -d); mkdir -p "$P/.claude"; cp templates/.claude/allow-apply "$P/.claude/"
+export CLAUDE_PROJECT_DIR="$P"
+PASS=0; FAIL=0
+T=$(mktemp -d); git -C "$T" init -q -b main 2>/dev/null; mkdir -p "$T/infra/envs/dev" "$T/infra/envs/test" "$T/infra/envs/prod"
+json() { if command -v jq >/dev/null; then jq -n --arg c "$1" --arg d "$2" '{cwd:$d,tool_input:{command:$c}}'; else python3 -c 'import json,sys;print(json.dumps({"cwd":sys.argv[2],"tool_input":{"command":sys.argv[1]}}))' "$1" "$2"; fi; }
+g() { # expected(allow|block) command [cwd]
+  json "$2" "${3:-$T}" | scripts/guard-bash.sh >/dev/null 2>&1; rc=$?
+  want=0; [ "$1" = block ] && want=2
+  if [ $rc -eq $want ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL want=$1 got=$rc :: $2 ${3:+(cwd $3)}"; fi; }
+f() { printf '{"tool_input":{"file_path":"%s"}}' "$2" | scripts/protect-files.sh >/dev/null 2>&1; rc=$?
+  want=0; [ "$1" = block ] && want=2
+  if [ $rc -eq $want ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL want=$1 got=$rc :: file $2"; fi; }
+
+# everyday work
+g allow "npm test"; g allow "ls -la && git status"; g allow "grep -r production docs/"; g allow "rm -rf ./build"
+g allow "git commit -m 'deploy notes for prod'"; g allow "git tag architecture-baseline-v1"
+g allow "terraform plan -out=tfplan"; g allow "terraform -chdir=infra/envs/prod plan"; g allow "terraform fmt && terraform validate"
+g allow "az deployment group what-if -g rg-app-prod -f main.bicep"; g allow "az group list"; g allow "aws s3 ls"; g allow "aws ec2 describe-instances"
+g allow "kubectl get pods -n prod"; g allow "cdk diff"; g allow "cat .claude/allow-apply"
+# git
+g allow "git push origin story/STORY-01.1-login"; g allow "git push -u origin story/maintenance"
+g block "git push origin main"; g block "git push origin HEAD:main"; g block "git push origin story/x:master"; g block "git push"
+g block "git push --force origin story/x"; g block "git push -f"; g block "git push origin +story/x"; g block "git push --force-with-lease origin story/x"
+g block "git push origin :story/x"; g block "gh pr merge 12 --merge"; g block "npm test && git push origin main"
+# destroy
+g block "terraform destroy -auto-approve"; g block "terraform -chdir=infra/envs/dev apply -destroy"; g block "npx cdk destroy app-dev"
+g block "rm -rf /"; g block "rm -rf ~"
+# apply by directory
+g allow "terraform -chdir=infra/envs/dev apply tfplan"; g allow "cd infra/envs/dev && terraform apply tfplan"
+g allow "terraform apply tfplan" "$T/infra/envs/dev"
+g block "terraform apply tfplan" "$T/infra/envs/test"; g block "terraform apply tfplan" "$T/infra/envs/prod"
+g block "terraform -chdir=infra/envs/prod apply tfplan"; g block "terraform -chdir=infra/envs/test apply"
+g block "cd infra/envs/test && terraform apply -var owner=dev"; g block "cd infra/envs/live && terraform apply -var-file=dev.tfvars"
+g block "terraform -chdir=infra/envs/dev apply && terraform -chdir=infra/envs/test apply"
+g block "terraform apply"; g block "terraform apply -var-file=envs/production.tfvars"
+# apply by name
+g allow "az deployment group create -g rg-app-dev -f main.bicep"; g allow "npx cdk deploy app-dev"; g allow "npm run deploy:dev"
+g block "az deployment group create -g rg-app-prod-dev -f main.bicep"; g block "az deployment group create -g rg-app-test -f main.bicep"
+g block "npx cdk deploy app-prod"; g block "kubectl apply -f k8s/prod/"; g block "kubectl apply -f k8s/"
+g block "az webapp deploy --name app-prod --src-path a.zip"; g block "aws lambda update-function-code --function-name api-prod --zip-file fileb://a.zip"
+g block "az functionapp deployment source config-zip -g rg-prod -n fn-prod --src a.zip"; g block "az sql db delete -g rg-prod -n db"
+g block "aws s3 rb s3://bucket-prod --force"; g block "bash scripts/deploy.sh prod"; g block "npm run deploy:prod"; g block "npm run deploy"
+g block "helm upgrade api ./chart -n staging"; g block "vercel --prod"; g block "supabase db push"
+# control files
+g block "echo test >> .claude/allow-apply"; g block "sed -i s/dev/prod/ .claude/allow-apply"; g block "rm .claude/hooks/guard-bash.sh"
+g block "cat x > .claude/settings.json"; g block "chmod -x .claude/hooks/guard-bash.sh"
+f block /r/.env; f block /r/.env.local; f allow /r/.env.example; f block /r/infra/terraform.tfstate; f block /r/.git/config
+f block /r/.claude/allow-apply; f block /r/.claude/hooks/guard-bash.sh; f block /r/.claude/settings.json
+f allow /r/src/app.ts; f allow /r/docs/environment.md; f allow /r/.claude/skills/build/SKILL.md; f allow /r/infra/envs/dev/main.tf
+
+rm -rf "$T" "$P"
+echo "guard tests: $PASS passed, $FAIL failed"
+[ $FAIL -eq 0 ]

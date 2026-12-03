@@ -1,0 +1,13 @@
+{
+  "name": "archelements",
+  "owner": {
+    "name": "Arch Elements LLC"
+  },
+  "description": "Arch Elements LLC plugins for architecture led delivery with Claude Code",
+  "plugins": [
+    {
+      "name": "adm",
+      "source": "./"
+    }
+  ]
+}

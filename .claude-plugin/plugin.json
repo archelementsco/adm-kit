@@ -1,0 +1,8 @@
+{
+  "name": "adm",
+  "displayName": "Arch Elements ADM kit",
+  "description": "A tailored TOGAF 10 ADM for delivering software with Claude Code, from the Preliminary Phase to running infrastructure, with Small, Medium, and Large tiers, phase gates, and safety hooks.",
+  "author": { "name": "Arch Elements LLC" },
+  "homepage": "https://github.com/archelementsco/adm-kit",
+  "repository": "https://github.com/archelementsco/adm-kit"
+}
