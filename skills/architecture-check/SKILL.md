@@ -31,6 +31,7 @@ Paths are relative to `docs/architecture-repository/`.
 5. `CLAUDE.md`, including its Code review guardrails section.
 6. The Implementation and Migration Plan backlog, or the README requirements checklist for Small, so you can tell "not yet built" from "violated".
 7. `architecture-landscape/architecture-definition-document.md` and `contracts/` if they exist.
+8. `docs/features/README.md` and every feature doc it lists.
 
 ## Run
 
@@ -47,7 +48,7 @@ Check platform facts through the platform's documentation MCP server or official
 
 1. **Each principle.** Take its Implications one by one. Find where in the code or config each one should show, and look there. Give starting points in the report so the next check is faster.
 2. **Each accepted ADR.** Is the decision still what the code does? Do its consequences hold? Has any revisit trigger it names fired?
-3. **Drift.** Places where the docs and the code disagree: the building block catalog, the permissions register, contracts, the ADD, and the README.
+3. **Drift.** Places where the docs and the code disagree: the building block catalog, the permissions register, contracts, the ADD, the README, and the feature docs in `docs/features/`. For each feature doc, confirm every file and function it names exists and the flow it describes matches the code. A merged story with no feature doc (or no "How it works" note on Small) is a finding.
 4. **Convention only rules.** Rules kept only by CLAUDE.md or by memory that a tool could enforce: a lint rule, a test, a CI step, or a hook. List each one with the tool that could hold it.
 
 ## Verdicts

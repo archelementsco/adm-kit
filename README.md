@@ -64,6 +64,10 @@ Two review commands keep the code honest between phase reviews. Both are read on
 
 Every structural finding becomes two things: a rule in the project's CLAUDE.md "Code review guardrails" section, which guides every future session, and a story to enforce the rule with a lint rule, test, CI step, or hook, which guards every contributor (principle PRN-09 Enforced, not assumed). `/adm:gate` runs `scripts/check.sh` and the architecture check before any review that covers code.
 
+## Feature documentation
+
+Every feature gets one document in the project's `docs/features/`, explaining what it does and how the code achieves it: the flow through the components, the key files and functions, the data and permissions, the design choices and ADRs, failure handling, and how to verify it. `/adm:migration` assigns each story a feature (FEAT ID). `/adm:build` creates the doc with a feature's first story, extends it with each later story, and commits it with the code. `/adm:architecture-check` confirms every file the docs name still exists and the flow still matches. Small projects keep a short "How it works" note under each README requirement instead.
+
 Subagents: `adm:architect`, `adm:reviewer`, `adm:security-reviewer`, `adm:iac-engineer`, `adm:test-engineer`.
 
 ## What enforces the process

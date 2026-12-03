@@ -40,7 +40,7 @@ One paragraph: the problem, who has it, and the measurable outcome.
 One line. For example: Node.js 22, TypeScript strict, Azure Functions, GitHub Actions.
 ```
 
-Every requirement carries at least one acceptance criterion that a test can verify. These checklist items are the stories `/adm:build` works from.
+Every requirement carries at least one acceptance criterion that a test can verify. These checklist items are the stories `/adm:build` works from. Each one is its own feature: when it is built, `/adm:build` adds a short "How it works" note under it.
 
 ## 4. Close
 

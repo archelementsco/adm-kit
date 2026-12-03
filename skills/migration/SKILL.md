@@ -27,7 +27,7 @@ Paths are relative to `docs/architecture-repository/`.
 
 Write the work package backlog at the end of the plan, in the format the plan shows.
 
-1. Every story traces to requirements by REQ ID and to its work package.
+1. Every story traces to requirements by REQ ID, to its work package, and to one feature by FEAT ID. Group stories into features a user or operator would name, and fill the Features table in the plan. A feature can span work packages.
 2. Every story has story level AC in Given, When, Then form.
 3. Every task has task level AC that a test or command verifies. No task AC like "works correctly."
 4. A story fits one `/adm:build` session. Split anything sized L.
