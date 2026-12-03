@@ -1,41 +1,45 @@
 # WO-001 ADM crew: parallel unattended engineers
 
-Work order for Claude Code, run in `D:\repos\adm\adm-kit`. It adds a crew of background engineer agents to the `adm` plugin. Each engineer builds one ready story in its own git worktree, opens a pull request, and takes the next story. Engineers keep working through Claude plan usage limits and pick up again when the limit resets. The architect starts the crew with `/adm:crew-start` and ends it with `/adm:crew-stop`.
+Work order for Claude Code, run in `D:\repos\adm` across both kit repos. It adds a crew of background engineer agents to `adm-project-template`, so every project made from the template carries its own copy. The safety guards the crew relies on go in the `adm` plugin in `adm-kit`. Each engineer builds one ready story in its own git worktree, opens a pull request, and takes the next story. Engineers keep working through Claude plan usage limits and pick up again when the limit resets. The architect starts the crew with `/crew-start` and ends it with `/crew-stop`.
 
-Drafted 2026-12-03 from a business analyst interview with the architect. Section 2 records the decisions made in that interview. Build on them and do not reopen them. If something you find genuinely contradicts one, stop and say so.
+Drafted 2026-12-03 from a business analyst interview with the architect. Revised the same day when the architect moved the crew from the plugin into the template (D1, D15 to D17). Section 2 records the decisions. Build on them and do not reopen them. If something you find genuinely contradicts one, stop and say so.
 
 ## 0. How to run this work order
 
-Paste this into Claude Code from the adm-kit folder.
+Paste this into Claude Code from `D:\repos\adm`, the folder that holds both repos.
 
 ```text
-Read work-orders/WO-001-adm-crew.md in full. Do section 9 first and report what you verified before writing any code.
-Then implement the stories in section 7 in the order given at the end of section 8, on branch feat/adm-crew.
+Read adm-kit/work-orders/WO-001-adm-crew.md in full. Do section 9 first and report what you verified before writing any code.
+Then implement the stories in section 7 in the order given at the end of section 8, on branch feat/adm-crew
+in both adm-kit and adm-project-template. Each task names its repo in section 4.1.
 For each story: show a short plan and wait for my approval, write the tests first, implement, then run
-tests/guard-tests.sh, tests/adm-tests.sh, and tests/crew-tests.sh and show me the output.
+adm-kit/tests/guard-tests.sh, adm-kit/tests/adm-tests.sh, and adm-project-template/tests/crew/crew-tests.sh
+and show me the output.
 Stop and show me the diff before each commit. Do not start the next story until I approve the commit.
 Generate small bounded units. If a task needs more than one new script or about 300 changed lines, propose a split first.
-Every template change is mirrored into ../adm-project-template in the same story.
+Crew files live only in adm-project-template. adm-kit changes are limited to the guards, /adm:code-ready,
+and the method docs. Open the adm-kit pull request first. The template pull request merges after it.
 ```
 
 Building this work order is attended work. The crew it produces is unattended. Do not use the crew to build the crew.
 
 ## 1. Outcome
 
-1. `/adm:crew-start` launches a supervisor that keeps up to three engineers busy on stories the architect marked ready on GitHub.
-2. Each engineer runs `/adm:crew-build <STORY-ID>` in its own worktree on branch `story/<STORY-ID>-<slug>`, under the plugin's hooks, and finishes by opening a pull request that closes the story's issue.
+1. `/crew-start` launches a supervisor that keeps up to three engineers busy on stories the architect marked ready on GitHub.
+2. Each engineer runs `/crew-build <STORY-ID>` in its own worktree on branch `story/<STORY-ID>-<slug>`, under the plugin's hooks, and finishes by opening a pull request that closes the story's issue.
 3. When an engineer hits a Claude plan usage limit, its request waits for the reset and continues. If the process dies anyway, the supervisor resumes the same session.
 4. A blocked engineer parks its story with the reason and takes another one.
-5. The crew ends when the ready pool is empty and every engineer is idle, or when the architect runs `/adm:crew-stop`. Nothing else ends it.
+5. The crew ends when the ready pool is empty and every engineer is idle, or when the architect runs `/crew-stop`. Nothing else ends it.
 6. The architect merges every pull request. Nothing in the crew merges, pushes to main, deploys, or marks a story ready.
 7. Every time an engineer stops, the architect gets a report of what it did and the tokens it used by model, as a local file, an issue comment, and a section in the pull request.
 8. `/adm:code-ready` tells the architect, at any time, whether the project may start writing code and whether the crew can start, with every blocker and the command that clears it.
+9. Every project made from the template has the crew from its first commit. An existing project gets the crew, and every later crew fix, by running `scripts/sync-template.sh` and merging the result through a pull request.
 
 ## 2. Decisions already made
 
 | ID | Decision |
 | --- | --- |
-| D1 | The crew lives in adm-kit as skills plus a supervisor script, so every project gets it on plugin update |
+| D1 | The crew lives in adm-project-template: the supervisor scripts, the allowlist, the config example, the crew skills as project skills, and the crew tests. Each project carries its own copy. The guards the crew relies on stay in the adm-kit plugin, so enforcement is the same in every project and reaches them on plugin update: `protect-files.sh`, `guard-bash.sh`, `adm-check.sh`, and `/adm:code-ready`. Revised 2026-12-03. The first draft put the whole crew in the plugin |
 | D2 | Three engineers at once by default. The architect can change the size in the project's crew config |
 | D3 | Story status lives on GitHub issues as labels: `crew:ready`, `crew:in-progress`, `crew:blocked`, `crew:paused`, `crew:pr-open` |
 | D4 | Only the architect's GitHub login may apply `crew:ready`. The crew checks the issue timeline and ignores a ready label anyone else applied |
@@ -49,37 +53,45 @@ Building this work order is attended work. The crew it produces is unattended. D
 | D12 | No caps on stories per run, open PRs, or time window. The crew runs until the pool is empty or the architect stops it, waiting through every limit reset |
 | D13 | Crew mode satisfies the kit's PRN-10. The architect applying `crew:ready` stands in for plan approval. The architect merging the pull request stands in for commit approval. Engineers commit only to their story branch. Recorded as a kit ADR and a crew clause in PRN-10 |
 | D14 | AI runs use the architect's Claude plan, not an API key. Never pass `--bare`, because it skips the plugin's hooks and the subscription login |
+| D15 | The crew files in a project are control files. Claude cannot edit them: the template's settings deny the edits and `protect-files.sh` blocks them. They change only when the architect syncs the template |
+| D16 | Existing projects get the crew and its fixes through `scripts/sync-template.sh` (adm-project-template PR #5), reviewed and merged as a pull request. There is no separate crew installer |
+| D17 | A project script cannot see `CLAUDE_PLUGIN_ROOT`. `crew.sh` finds the installed `adm` plugin the way section 9 item 9 settles. If it cannot find the plugin, the crew refuses to start. It never runs without the plugin's hooks |
 
 ## 3. Commands
 
 | Command | What it does |
 | --- | --- |
-| `/adm:crew-start` | Runs the preflight checks, shows the stories the crew would take first, asks the architect to confirm with AskUserQuestion, then launches the supervisor detached from the Claude Code session. Takes `--dry-run`, which lists what the crew would do and launches nothing |
-| `/adm:crew-stop` | The kill switch. Stops every engineer within 10 seconds, marks their stories `crew:paused` with the session saved for resume, and ends the supervisor. Takes `--drain`, which claims no new stories but lets running engineers finish their current story first |
-| `/adm:crew-status` | Prints the crew status file: engineers, their stories, state, last activity, waits on a usage limit, and parked stories with reasons |
-| `/adm:code-ready` | Read only readiness report in two sections. Code gate: may `/adm:build` run now, and if not, every blocker with the command that clears it. Crew: may `/adm:crew-start` run now, how many stories are eligible, and why each other ready story is not. Ends with one verdict line per section and the next command. Changes nothing |
+| `/crew-start` | Runs the preflight checks, shows the stories the crew would take first, asks the architect to confirm with AskUserQuestion, then launches the supervisor detached from the Claude Code session. Takes `--dry-run`, which lists what the crew would do and launches nothing |
+| `/crew-stop` | The kill switch. Stops every engineer within 10 seconds, marks their stories `crew:paused` with the session saved for resume, and ends the supervisor. Takes `--drain`, which claims no new stories but lets running engineers finish their current story first |
+| `/crew-status` | Prints the crew status file: engineers, their stories, state, last activity, waits on a usage limit, and parked stories with reasons |
+| `/adm:code-ready` | Read only readiness report in two sections. Code gate: may `/adm:build` run now, and if not, every blocker with the command that clears it. Crew: may `/crew-start` run now, how many stories are eligible, and why each other ready story is not. Ends with one verdict line per section and the next command. Changes nothing |
 
-Each command also works from a plain Git Bash terminal without Claude Code: `crew.sh start`, `crew.sh stop`, `crew.sh stop --drain`, `crew.sh status`. `/adm:crew-start` prints the full path to `crew.sh` so the architect can stop the crew even if Claude Code is closed. Creating the file `.claude/crew/STOP` in the project also stops the crew within one supervisor tick.
+The four crew commands are project skills in the project's `.claude/skills/`, so they carry no `adm:` prefix. `/adm:code-ready` is a plugin skill. The plugin's `adm-check.sh` drops any prefix before it matches a command name, so it gates `/crew-start` and `/crew-build` the same way it gates `/adm:build`.
+
+Each command also works from a plain Git Bash terminal without Claude Code: `scripts/crew.sh start`, `scripts/crew.sh stop`, `scripts/crew.sh stop --drain`, `scripts/crew.sh status`. `/crew-start` prints the full path to `crew.sh` so the architect can stop the crew even if Claude Code is closed. Creating the file `.claude/crew/STOP` in the project also stops the crew within one supervisor tick.
 
 ## 4. Architecture
 
 ### 4.1 Components
 
-| Component | File | Role |
-| --- | --- | --- |
-| Supervisor | `scripts/crew.sh` | One process per project. Picks stories, creates worktrees, launches and resumes engineers, updates labels, writes state and the log, handles stop |
-| Story picker | `scripts/crew-pick.sh` | Pure function over issue JSON. Returns the eligible stories in order. Separate so tests can drive it with fixtures |
-| Engineer | `claude -p "/adm:crew-build ..."` | One Claude Code process per story, run in the story's worktree so `CLAUDE_PROJECT_DIR` and every hook point at the worktree |
-| Crew build skill | `skills/crew-build/SKILL.md` | Crew mode version of `/adm:build`. Same steps, no AskUserQuestion, park instead of ask, ends by opening the PR and returning a structured result |
-| Command skills | `skills/crew-start`, `skills/crew-stop`, `skills/crew-status` | The architect's commands |
-| Allowlist | `scripts/crew-allowed-tools.txt` | The kit's tool allowlist for engineers. A project may add entries only through its protected `.claude/crew.conf` |
-| Stop reporter | `scripts/crew-report.sh` | Builds the run and story reports from the run result, git, the transcript, and supervisor timestamps, then posts them (section 5A) |
-| Readiness check | `scripts/code-ready.sh` | The one place readiness is decided. `/adm:code-ready` prints it, and `crew.sh start` calls it as its preflight, so the two never disagree. Plain text by default, `--json` for scripts. Exit 0 when the code gate is ready, 1 when not |
-| Owns guard | `scripts/protect-files.sh` | Extended so an engineer's Edit and Write calls outside its story's `Owns:` globs are blocked |
+| Component | Repo | File | Role |
+| --- | --- | --- | --- |
+| Supervisor | template | `scripts/crew.sh` | One process per project. Picks stories, creates worktrees, launches and resumes engineers, updates labels, writes state and the log, handles stop. `crew.sh check --json` reports the crew half of readiness |
+| Story picker | template | `scripts/crew-pick.sh` | Pure function over issue JSON. Returns the eligible stories in order. Separate so tests can drive it with fixtures |
+| Engineer | template | `claude -p "/crew-build ..."` | One Claude Code process per story, run in the story's worktree so `CLAUDE_PROJECT_DIR` and every hook point at the worktree |
+| Crew build skill | template | `.claude/skills/crew-build/SKILL.md` | Crew mode version of `/adm:build`. Same steps, no AskUserQuestion, park instead of ask, ends by opening the PR and returning a structured result |
+| Command skills | template | `.claude/skills/crew-start`, `crew-stop`, `crew-status` | The architect's commands. Each runs `./scripts/crew.sh` |
+| Allowlist | template | `scripts/crew-allowed-tools.txt` | The tool allowlist for engineers. A project may add entries only through its protected `.claude/crew.conf` |
+| Stop reporter | template | `scripts/crew-report.sh` | Builds the run and story reports from the run result, git, the transcript, and supervisor timestamps, then posts them (section 5A) |
+| Config example | template | `.claude/crew.conf.example` | Every key, its default, and a comment |
+| Crew tests | template | `tests/crew/` | `crew-tests.sh`, the stub `claude` and `gh`, and fixtures. Template CI runs them, so each project's CI checks its own copy |
+| Readiness check | kit | `scripts/code-ready.sh` | The one place readiness is decided. It decides the code gate itself and takes the crew section from the project's `scripts/crew.sh check --json`. `/adm:code-ready` prints it, and `crew.sh start` calls it as its preflight (D17), so the two never disagree. Plain text by default, `--json` for scripts. Exit 0 when the code gate is ready, 1 when not |
+| Owns guard and control files | kit | `scripts/protect-files.sh` | Blocks an engineer's Edit and Write calls outside its story's `Owns:` globs, and every Claude edit to the crew files (D15) |
+| Command gate | kit | `scripts/adm-check.sh` | Gates `/crew-start` and `/crew-build` with the build commands |
 
 ### 4.2 State on disk
 
-Everything below lives in the project's main checkout under `.claude/crew/`, is gitignored, and is blocked for Claude edits by `protect-files.sh`.
+Everything below lives in the project's main checkout under `.claude/crew/`, is gitignored, and is blocked for Claude edits by `protect-files.sh`. So are the crew files the template ships: `scripts/crew*.sh`, `scripts/crew-allowed-tools.txt`, `.claude/skills/crew-*/`, and `tests/crew/`.
 
 | Path | Holds |
 | --- | --- |
@@ -106,7 +118,7 @@ Depends on: STORY-03.1, STORY-02.4      (or: none)
 Owns: src/web/board/**, tests/web/board/**, docs/features/FEAT-02-*.md
 ```
 
-The rest of the body may hold anything. The story text and acceptance criteria stay in the backlog on main, which `/adm:crew-build` reads.
+The rest of the body may hold anything. The story text and acceptance criteria stay in the backlog on main, which `/crew-build` reads.
 
 ### 4.4 Story lifecycle
 
@@ -153,7 +165,7 @@ With the watchdog on, a request that hits the session or weekly limit waits for 
 The supervisor is the backstop for everything the watchdog does not cover.
 
 1. Every engineer starts with `--session-id <uuid>`, generated by the supervisor and saved in the slot file, so the supervisor can resume it without waiting for output.
-2. When an engineer exits without a structured result and `STOP` is absent, the supervisor resumes the same session with `--resume <uuid>` and the prompt `Continue /adm:crew-build <STORY-ID> from where you stopped. Check git log and the working tree first.`
+2. When an engineer exits without a structured result and `STOP` is absent, the supervisor resumes the same session with `--resume <uuid>` and the prompt `Continue /crew-build <STORY-ID> from where you stopped. Check git log and the working tree first.`
 3. If the run's result text matches a limit message such as `You've hit your session limit · resets 3:45pm`, the supervisor sleeps until that local time plus 2 minutes, or until the next day at that time if it has passed. If it can't parse the time, it retries every 15 minutes.
 4. Any other failure retries with backoff of 1, 5, 15, 30, then 60 minutes, repeating 60.
 5. Five failed attempts in a row with no new commit on the story branch park the story as blocked with reason `repeated failure`. This guards against a crash loop. It is not a run limit.
@@ -161,7 +173,7 @@ The supervisor is the backstop for everything the watchdog does not cover.
 Engineer launch, run from inside the worktree:
 
 ```bash
-claude -p "/adm:crew-build STORY-03.2 #41" \
+claude -p "/crew-build STORY-03.2 #41" \
   --session-id "$SID" \
   --model "$MODEL" \
   --permission-mode dontAsk \
@@ -196,7 +208,7 @@ Result schema:
 
 ## 5A. Stop reports
 
-Every time an engineer stops, the supervisor writes a stop report. That covers done, blocked, paused by `/adm:crew-stop`, crashed, and the end of each resumed run. A story that took three runs has three run reports plus one rolled up story report.
+Every time an engineer stops, the supervisor writes a stop report. That covers done, blocked, paused by `/crew-stop`, crashed, and the end of each resumed run. A story that took three runs has three run reports plus one rolled up story report.
 
 ### What a report holds
 
@@ -267,13 +279,15 @@ These apply to the crew itself, because it runs unattended.
 | ID | Requirement | Verified by |
 | --- | --- | --- |
 | CRW-NFR-01 | Limits in code. At most `size` engineers. One supervisor per project. Engineers never push to main, merge, force push, deploy, edit labels, or touch issues. The plugin's `guard-bash.sh` stays active as a second layer | crew-tests cases 20 to 26 |
-| CRW-NFR-02 | Kill switch. `/adm:crew-stop`, `crew.sh stop`, and the `STOP` file each stop every engineer within 10 seconds without a deploy or a Claude Code session. It works even if the supervisor already died, using the PIDs in the slot files | crew-tests cases 30 to 34 |
+| CRW-NFR-02 | Kill switch. `/crew-stop`, `crew.sh stop`, and the `STOP` file each stop every engineer within 10 seconds without a deploy or a Claude Code session. It works even if the supervisor already died, using the PIDs in the slot files | crew-tests cases 30 to 34 |
 | CRW-NFR-03 | Action log. Every claim, launch, resume, wait, label change, park, PR, stop, report, and error appends one JSON line with timestamp, engineer slot, story, session ID, branch, token totals for that run, and detail. No credentials or secrets | crew-tests case 40 and a secret pattern grep over the log |
 | CRW-NFR-04 | Dry run. `--dry-run` runs every preflight check and the picker, prints the plan, changes no labels, creates no worktrees, and launches nothing | crew-tests cases 1 to 4 |
 | CRW-NFR-05 | Credentials. The crew uses the architect's existing `gh` login and Claude Code login. It stores no token. It never passes a token on a command line or writes one to a file | Code review and the log grep |
 | CRW-NFR-06 | Hooks always on. No engineer runs with `--bare` or with hooks disabled. A test proves `adm-check.sh` and `protect-files.sh` fire inside an engineer run | crew-tests case 50 |
 | CRW-NFR-07 | Main checkout untouched. The supervisor reads the backlog with `git show origin/main:<path>`. It never checks out, edits, or commits in the main checkout | crew-tests case 27 |
 | CRW-NFR-08 | Human gates intact. No crew code path applies `crew:ready`, merges a PR, signs a contract, or writes `reviews_approved` | crew-tests case 28 and a grep test over the crew scripts |
+| CRW-NFR-09 | Crew files are control files (D15). Claude cannot edit any crew script, skill, allowlist, config, or test in a project | guard-tests `f block` cases, one per path pattern, and the template settings deny list |
+| CRW-NFR-10 | No crew without the plugin (D17). `crew.sh start` refuses when it cannot find the installed `adm` plugin or its `code-ready.sh` | crew-tests case 4a |
 
 ## 7. Stories
 
@@ -291,16 +305,16 @@ Tasks
 ### STORY-C1 Config, state, and protection
 
 Story acceptance criteria
-- AC1 Given a project from the template, when it updates the plugin, then `.claude/crew/`, `.claude/worktrees/`, and `.claude/crew.conf` edits by Claude are blocked, and the state and worktree folders are gitignored.
+- AC1 Given a project from the template, when it updates the plugin, then Claude edits to `.claude/crew/`, `.claude/worktrees/`, `.claude/crew.conf`, and every crew file the template ships are blocked, and the state and worktree folders are gitignored.
 - AC2 Given no `.claude/crew.conf`, when the crew starts, then it refuses with the exact lines to add, including `architect_login`.
 
 Tasks
-- TASK-C1.1 Add `.claude/crew/` and `.claude/worktrees/` to `templates/gitignore` and the template repo's `.gitignore`.
-  - AC: `tests/guard-tests.sh` gains cases. `git check-ignore` reports both paths in an installed fixture.
-- TASK-C1.2 Extend `protect-files.sh` and `guard-bash.sh` to treat `.claude/crew.conf` and `.claude/crew/**` as control files. Add `Edit(./.claude/crew.conf)` to the template settings deny list.
-  - AC: new `f block` and `g block` cases in `tests/guard-tests.sh` pass. Reading the files stays allowed.
-- TASK-C1.3 Add `templates/.claude/crew.conf.example` with every key, its default, and a comment.
-  - AC: `crew.sh start --dry-run` in a fixture without the file prints the refusal with the keys.
+- TASK-C1.1 (template, and kit `templates/gitignore` for `/adm:init` repos) Add `.claude/crew/` and `.claude/worktrees/` to the template repo's `.gitignore` and to `templates/gitignore`.
+  - AC: `git check-ignore` reports both paths in a fixture made from the template.
+- TASK-C1.2 (kit) Extend `protect-files.sh` and `guard-bash.sh` to treat these as control files: `.claude/crew.conf`, `.claude/crew/**`, `scripts/crew*.sh`, `scripts/crew-allowed-tools.txt`, `.claude/skills/crew-*/**`, and `tests/crew/**`.
+  - AC: new `f block` and `g block` cases in `tests/guard-tests.sh`, one per pattern, pass. Reading the files stays allowed.
+- TASK-C1.3 (template) Add the same paths as `Edit(...)` deny rules to the template's `.claude/settings.json`, and add `.claude/crew.conf.example` with every key, its default, and a comment.
+  - AC: the deny list holds one rule per pattern in TASK-C1.2. `crew.sh start --dry-run` in a fixture without `crew.conf` prints the refusal with the keys.
 
 ### STORY-C2 Story picker
 
@@ -309,8 +323,10 @@ Story acceptance criteria
 - AC2 Given a ready label applied by another login, then that story is excluded and the reason is logged.
 
 Tasks
+All C2 to C5 and C10 tasks are in the template repo, with their cases in `tests/crew/crew-tests.sh`.
+
 - TASK-C2.1 Write `scripts/crew-pick.sh`. Input is a folder of JSON from `gh issue list`, the timeline calls, `gh pr list`, the backlog text, and the running stories. Output is one story per line with issue number, story ID, branch slug, and Owns.
-  - AC: `tests/crew-tests.sh` picker cases 5 to 15 pass, one per rule plus ordering and paused first.
+  - AC: `tests/crew/crew-tests.sh` picker cases 5 to 15 pass, one per rule plus ordering and paused first.
 - TASK-C2.2 Glob overlap function with fixture cases.
   - AC: cases cover `src/a/**` with `src/a/b.ts` (overlap), `src/a/**` with `src/b/**` (none), `**/*.ts` with anything (overlap), and same Feature (overlap).
 
@@ -323,8 +339,8 @@ Story acceptance criteria
 - AC4 Given the pool is empty and every slot is idle, then the supervisor writes a final status, logs `crew finished`, and exits 0.
 
 Tasks
-- TASK-C3.1 `crew.sh start` preflight calls `scripts/code-ready.sh --json` and refuses unless both sections are ready. Build the crew section of `code-ready.sh` here: plugin enabled, contract signed through `adm-check.sh crew-start`, tier is medium or large, `crew.conf` has `architect_login`, `gh auth status` ok, main checkout has a remote, Claude Code version meets section 9, no live supervisor, `STOP` absent, at least one eligible story. STORY-C9 adds the code gate section and the command.
-  - AC: crew-tests cases 1 to 4 fail with a clear message for each missing condition, and the message matches what `code-ready.sh` prints for the same fixture.
+- TASK-C3.1 `crew.sh start` finds the plugin per D17 and runs the plugin's `code-ready.sh --json` as its preflight, refusing unless both sections are ready. Build `crew.sh check --json` here, which supplies the crew section: plugin found and enabled, contract signed through the plugin's `adm-check.sh crew-start`, tier is medium or large, `crew.conf` has `architect_login`, `gh auth status` ok, main checkout has a remote, Claude Code version meets section 9, no live supervisor, `STOP` absent, at least one eligible story. STORY-C9 builds the code gate section and the command in the kit.
+  - AC: crew-tests cases 1 to 4 fail with a clear message for each missing condition, and the message matches what `code-ready.sh` prints for the same fixture. Case 4a: with no plugin found, start refuses and names D17.
 - TASK-C3.2 Detached launch. On MSYS, start the supervisor with `cmd //c start "ADM crew" //min bash ...` so it survives the Claude Code session and the terminal. Elsewhere use `nohup` with `setsid` where available.
   - AC: manual check on the Windows laptop recorded in the findings file. Closing the Claude Code session leaves the supervisor running. CI covers the non MSYS path.
 - TASK-C3.3 Tick loop every 5 seconds for `STOP` and every 60 seconds for reaping and claiming. Write the slot file, labels, comment, and log line for each claim. Build the worktree with `git worktree add` and copy files listed in the project's `.worktreeinclude`.
@@ -350,7 +366,7 @@ Tasks
 ### STORY-C5 Stop and kill switch
 
 Story acceptance criteria
-- AC1 Given running engineers, when the architect runs `/adm:crew-stop`, then every engineer process tree ends within 10 seconds, each story becomes `crew:paused` with its session saved in `paused/`, and the supervisor exits.
+- AC1 Given running engineers, when the architect runs `/crew-stop`, then every engineer process tree ends within 10 seconds, each story becomes `crew:paused` with its session saved in `paused/`, and the supervisor exits.
 - AC2 Given `--drain`, then no new story is claimed, running stories finish normally, and the supervisor exits when the last one ends.
 - AC3 Given the supervisor already died, when `crew.sh stop` runs, then it still ends every engineer listed in the slot files.
 
@@ -363,7 +379,7 @@ Tasks
 ### STORY-C6 Crew build skill and Owns guard
 
 Story acceptance criteria
-- AC1 Given a ready story, when `/adm:crew-build <STORY-ID> #<n>` runs unattended, then it follows `/adm:build` steps 1, 4 to 11, and 13 to 14 with the crew rules below, opens a PR, and returns a valid structured result.
+- AC1 Given a ready story, when `/crew-build <STORY-ID> #<n>` runs unattended, then it follows `/adm:build` steps 1, 4 to 11, and 13 to 14 with the crew rules below, opens a PR, and returns a valid structured result.
 - AC2 Given an Edit or Write outside the story's `Owns:` globs, then `protect-files.sh` blocks it when `ADM_CREW_OWNS` is set.
 - AC3 Given any reason the story can't finish inside its scope, then the skill returns `blocked` with that reason and does not ask a question.
 
@@ -377,24 +393,24 @@ Crew rules the skill states, replacing `/adm:build` steps 2, 3, and 12. Step num
 6. Run `/adm:code-review staged` before every commit and `/adm:architecture-check since origin/main` before the push. Fix every finding inside `Owns:` and run the review again. Only the architect can choose to ignore a finding, and an engineer cannot ask, so any finding still open parks the story as `blocked`. The reason lists each open finding ID with its report path. Never write to the CLAUDE.md guardrails section. List proposed guardrails in the PR body instead.
 
 Tasks
-- TASK-C6.1 Write `skills/crew-build/SKILL.md` with `disable-model-invocation: true`.
+- TASK-C6.1 (template) Write `.claude/skills/crew-build/SKILL.md` with `disable-model-invocation: true`.
   - AC: crew-tests case 50 runs a real `claude -p` against a fixture project only when `CREW_LIVE=1`, otherwise skipped. The skill text is checked by a grep test for the six crew rules.
-- TASK-C6.2 `ADM_CREW_OWNS` check in `protect-files.sh`, comma separated globs, with `docs/features/` and the register allowed as rule 4 says, and the review report folders `docs/code-review/` and `governance-log/architecture-checks/` allowed for rule 6.
+- TASK-C6.2 (kit) `ADM_CREW_OWNS` check in `protect-files.sh`, comma separated globs, with `docs/features/` and the register allowed as rule 4 says, and the review report folders `docs/code-review/` and `governance-log/architecture-checks/` allowed for rule 6.
   - AC: new `f` cases in `tests/guard-tests.sh`, at least 8, allow and block.
-- TASK-C6.3 Add `crew-start` and `crew-build` to the build command group in `adm-check.sh`, and allow `crew-stop`, `crew-status`, and `code-ready` always.
-  - AC: new cases in `tests/adm-tests.sh`: blocked before the contract is signed, allowed after, stop, status, and code-ready always allowed.
-- TASK-C6.4 `scripts/crew-allowed-tools.txt` with the engineer allowlist: `Read, Glob, Grep, Edit, Write, Agent, Skill, TodoWrite, Bash(npm ci), Bash(npm run *), Bash(npm test *), Bash(npm audit *), Bash(npx tsc *), Bash(./scripts/check.sh *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push origin story/*), Bash(gh pr create *), Bash(gh pr view *)`. The supervisor appends `extra_allowed_tools` from the protected config.
+- TASK-C6.3 (kit) Add `crew-start` and `crew-build` to the build command group in `adm-check.sh`, and allow `crew-stop`, `crew-status`, and `code-ready` always. The hook sees the project skills without a prefix.
+  - AC: new cases in `tests/adm-tests.sh`, fed both `crew-build` and `/crew-build` as the command name: blocked before the contract is signed, allowed after, stop, status, and code-ready always allowed.
+- TASK-C6.4 (template) `scripts/crew-allowed-tools.txt` with the engineer allowlist: `Read, Glob, Grep, Edit, Write, Agent, Skill, TodoWrite, Bash(npm ci), Bash(npm run *), Bash(npm test *), Bash(npm audit *), Bash(npx tsc *), Bash(./scripts/check.sh *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push origin story/*), Bash(gh pr create *), Bash(gh pr view *)`. The supervisor appends `extra_allowed_tools` from the protected config.
   - AC: crew-tests case 26 asserts `gh issue`, `gh label`, `gh api`, `gh pr merge`, and `git push origin main` are not on the effective list.
 
 ### STORY-C7 Command skills
 
 Story acceptance criteria
-- AC1 Given a project with a signed contract and ready stories, when the architect runs `/adm:crew-start`, then the skill shows the preflight results and the first stories, asks Approve, Dry run only, or Cancel with AskUserQuestion, and on Approve launches the supervisor and prints the stop commands with full paths.
-- AC2 `/adm:crew-stop` and `/adm:crew-status` work with or without a running supervisor.
+- AC1 Given a project with a signed contract and ready stories, when the architect runs `/crew-start`, then the skill shows the preflight results and the first stories, asks Approve, Dry run only, or Cancel with AskUserQuestion, and on Approve launches the supervisor and prints the stop commands with full paths.
+- AC2 `/crew-stop` and `/crew-status` work with or without a running supervisor.
 
 Tasks
-- TASK-C7.1 `skills/crew-start/SKILL.md`, `skills/crew-stop/SKILL.md`, `skills/crew-status/SKILL.md`, each calling `"${CLAUDE_PLUGIN_ROOT}"/scripts/crew.sh`.
-  - AC: `claude plugin validate .` passes in CI. Skill count in README updated.
+- TASK-C7.1 (template) `.claude/skills/crew-start/SKILL.md`, `.claude/skills/crew-stop/SKILL.md`, `.claude/skills/crew-status/SKILL.md`, each with `disable-model-invocation: true` and an `allowed-tools` entry for `Bash(./scripts/crew.sh *)` only, calling `./scripts/crew.sh`.
+  - AC: crew-tests case 68 checks each skill's frontmatter and its single script call. A fixture made from the template lists all four crew commands (section 9 item 10).
 
 ### STORY-C10 Stop reports
 
@@ -406,7 +422,7 @@ Story acceptance criteria
 - AC5 Given a report containing a credential pattern, then nothing is posted to GitHub, the local file is kept, and the log records `report withheld`.
 
 Tasks
-- TASK-C10.1 Extend the result schema and `/adm:crew-build` so the engineer fills `summary`, `tasks_done`, `tasks_open`, `tests_added`, `checks`, and `review` before it returns.
+- TASK-C10.1 Extend the result schema and `/crew-build` so the engineer fills `summary`, `tasks_done`, `tasks_open`, `tests_added`, `checks`, and `review` before it returns.
   - AC: grep test over the skill for each field. crew-tests case 70 validates a stub result against the schema.
 - TASK-C10.2 Record the starting commit and previous usage totals in the slot file at each launch and resume.
   - AC: crew-tests case 71.
@@ -414,7 +430,7 @@ Tasks
   - AC: crew-tests cases 72 to 75 with fixture results and transcripts: single run, resumed run, stopped run, missing subagent usage.
 - TASK-C10.4 Markdown rendering, the issue comment, the PR section replace, the secret scan, and the length cut.
   - AC: crew-tests cases 76 to 79 assert on the stub `gh` calls file: comment posted, PR section replaced not duplicated, withheld on a secret, truncated over 60,000 characters.
-- TASK-C10.5 Today's token totals per model in `crew-status.md` and `/adm:crew-status`.
+- TASK-C10.5 Today's token totals per model in `crew-status.md` and `/crew-status`.
   - AC: crew-tests case 79a.
 
 ### STORY-C9 Code readiness command
@@ -437,12 +453,14 @@ Code gate checks, in this order. All are read from the main checkout.
 Checks 1 to 3 decide the verdict, because they are what the hook enforces. Checks 4 and 5 are reported as findings with the verdict `ready with findings` when 1 to 3 pass, so the command never disagrees with the hook.
 
 Tasks
+All C9 tasks are in the kit. The crew section comes from the project's `scripts/crew.sh check --json`. When the project has no `scripts/crew.sh`, the crew section says the crew is not installed and names `scripts/sync-template.sh` as the command that adds it.
+
 - TASK-C9.1 Code gate section of `scripts/code-ready.sh`, reusing the `val`, `level`, and `pos` logic from `adm-check.sh` through a shared `scripts/adm-lib.sh` rather than copying it.
   - AC: `tests/adm-tests.sh` gains a `code-ready` assertion at every existing stage, comparing its exit code with `adm-check.sh build`. All match.
 - TASK-C9.2 Findings for checks 4 to 6, plain text and `--json` output.
-  - AC: crew-tests cases 60 to 66: fresh template, Small ready, Medium missing BCD, contract unsigned, TODO in the Vision, story missing task AC, override active.
+  - AC: `tests/adm-tests.sh` code-ready cases 60 to 66: fresh template, Small ready, Medium missing BCD, contract unsigned, TODO in the Vision, story missing task AC, override active. Case 66a: no `scripts/crew.sh` in the project.
 - TASK-C9.3 `skills/code-ready/SKILL.md` with `disable-model-invocation: true`. It runs `"${CLAUDE_PLUGIN_ROOT}"/scripts/code-ready.sh` and shows the report as it is printed, adding nothing of its own.
-  - AC: crew-tests case 67 greps the skill for the script call and for the absence of any write tool. `claude plugin validate .` passes.
+  - AC: `tests/adm-tests.sh` case 67 greps the skill for the script call and for the absence of any write tool. `claude plugin validate .` passes.
 
 ### STORY-C8 Kit method and docs
 
@@ -450,24 +468,40 @@ Story acceptance criteria
 - AC1 Given the kit after this work order, then the crew decision is recorded, PRN-10 carries the crew clause, the backlog and migration flow produce issues the crew can read, and the README documents the commands, the labels, and the stop paths.
 
 Tasks
-- TASK-C8.1 Add `docs/decisions/0001-crew-mode-approvals.md` to adm-kit with the text in section 10.
-  - AC: file exists. README links it.
-- TASK-C8.2 Add the crew clause to PRN-10 in the principles template: "Crew mode (`/adm:crew-start`). The architect applying `crew:ready` on a story issue is the plan approval for that story. The architect merging its pull request is the commit approval. Crew engineers commit only to their story branch and never apply `crew:ready`."
+- TASK-C8.1 (kit) Add `docs/decisions/0001-crew-mode-approvals.md` and `docs/decisions/0002-crew-lives-in-the-template.md` to adm-kit with the text in section 10.
+  - AC: both files exist. README links them.
+- TASK-C8.2 Add the crew clause to PRN-10 in the principles template: "Crew mode (`/crew-start`). The architect applying `crew:ready` on a story issue is the plan approval for that story. The architect merging its pull request is the commit approval. Crew engineers commit only to their story branch and never apply `crew:ready`."
   - AC: template and adm-project-template match. `diff` shows only the added clause.
 - TASK-C8.3 Add the `Owns:` line to the backlog format in the Implementation and Migration Plan template, and the issue body fields from section 4.3. Read `skills/migration/SKILL.md` and extend it so that when `ticketing: github-issues`, it creates one issue per story with that body and the label `story`, never `crew:ready`.
   - AC: the example in `examples/medium-portfolio/backlog-excerpt.md` gains `Owns:` lines. A grep test confirms the migration skill never mentions applying `crew:ready`.
-- TASK-C8.4 README sections for the crew and `/adm:code-ready`: commands, labels and who applies each, eligibility rules, limits and resume, stop paths, and the residual risks in section 11. Add `tests/crew-tests.sh` to CI.
-  - AC: CI green on the branch.
+- TASK-C8.4 (template) README section for the crew: commands, labels and who applies each, eligibility rules, limits and resume, stop paths, and the residual risks in section 11. Add a step to the `build` job in `.github/workflows/ci.yml` that runs `tests/crew/crew-tests.sh`, so the required check covers it in every project.
+  - AC: template CI green on the branch.
+- TASK-C8.5 (kit) README section for the guards the crew relies on and for `/adm:code-ready`, linking the template's crew section.
+  - AC: kit CI green on the branch.
+
+### STORY-C11 Rollout to existing projects
+
+Depends on adm-project-template PR #5 (`scripts/sync-template.sh`) being merged.
+
+Story acceptance criteria
+- AC1 Given a project made from the template before the crew existed, when the architect runs `scripts/sync-template.sh` on a branch, then every crew file, the gitignore entries, and the settings deny rules arrive, and the script reports no file it could not apply.
+- AC2 Given that branch, when its pull request runs CI, then the crew tests pass in the project.
+
+Tasks
+- TASK-C11.1 (template) Add a crew test case that builds a fixture project from template commit `d5abc25`, runs `sync-template.sh` against the branch's template, and checks AC1.
+  - AC: crew-tests case 80.
+- TASK-C11.2 (template) README "Add the crew to an existing project" steps: sync on a branch, resolve conflicts, merge through a pull request, update the plugin, add `.claude/crew.conf`, then `/adm:code-ready`.
+  - AC: the steps match case 80. The architect runs them on adm-console and adm-smoke-test after this work order, not as part of it.
 
 ## 8. Tests
 
-Add `tests/crew-tests.sh` in the style of the existing suites: throwaway folders, a pass and fail counter, exit 0 only when every case matches. It puts stub `claude` and `gh` scripts first on `PATH`.
+Add `tests/crew/crew-tests.sh` to adm-project-template in the style of adm-kit's suites: throwaway folders, a pass and fail counter, exit 0 only when every case matches. It puts stub `claude` and `gh` scripts first on `PATH`.
 
-The stub `claude` records its argv and environment, then acts on `FAKE_CLAUDE_MODE`: `done`, `blocked`, `crash`, `limit` (prints a limit message with a reset time and exits non zero), `hang` (sleeps and ignores SIGINT), or `hook` (runs the plugin's hooks against a sample tool call). The stub `gh` serves issues, timelines, and PRs from fixture JSON and records every write to a calls file the cases assert on. A local bare repository stands in for `origin`.
+The stub `claude` records its argv and environment, then acts on `FAKE_CLAUDE_MODE`: `done`, `blocked`, `crash`, `limit` (prints a limit message with a reset time and exits non zero), `hang` (sleeps and ignores SIGINT), or `hook` (runs the plugin's hooks against a sample tool call). Hook cases need the plugin, so template CI checks out `archelementsco/adm-kit` beside the project and points the tests at it. Without a plugin checkout, the hook cases skip and say so. The stub `gh` serves issues, timelines, and PRs from fixture JSON and records every write to a calls file the cases assert on. A local bare repository stands in for `origin`.
 
-Number the cases as section 7 references them. Cases 1 to 4 preflight and dry run, 5 to 15 picker, 16 to 19 claiming, 20 to 28 reaping and limits in code, 30 to 34 stop, 35 to 39 limits and resume, 40 log, 50 live hook check behind `CREW_LIVE=1`, 60 to 67 code readiness, 70 to 79a stop reports. The stub `claude` writes a result with per model usage, and for `crash` and `hang` modes it writes a fixture transcript instead.
+Number the cases as section 7 references them. In crew-tests: cases 1 to 4a preflight and dry run, 5 to 15 picker, 16 to 19 claiming, 20 to 28 reaping and limits in code, 30 to 34 stop, 35 to 39 limits and resume, 40 log, 50 live hook check behind `CREW_LIVE=1`, 68 crew skills, 70 to 79a stop reports, 80 rollout. In adm-kit's `tests/adm-tests.sh`: 60 to 67 code readiness. The stub `claude` writes a result with per model usage, and for `crash` and `hang` modes it writes a fixture transcript instead.
 
-Implement the stories in this order: C0, C1, C9, C2, C3, C4, C5, C10, C6, C7, C8. C9 comes early because `crew.sh start` depends on `code-ready.sh`, and it is useful on its own before the crew exists.
+Implement the stories in this order: C0, C1, C9, C2, C3, C4, C5, C10, C6, C7, C8, C11. C9 comes early because `crew.sh start` depends on `code-ready.sh`, and it is useful on its own before the crew exists.
 
 ## 9. Verify before writing code
 
@@ -481,6 +515,8 @@ Record each answer in `work-orders/WO-001-findings.md` with the command and outp
 6. In Git Bash, a process started with `cmd //c start` survives the parent Claude Code session exiting, and `taskkill //T //F` on its Windows PID ends `claude` and its children.
 7. `gh api repos/{owner}/{repo}/issues/{n}/timeline` returns `labeled` events with `actor.login` and `label.name` for a test issue.
 8. For stop reports, run a small `-p` task with `--output-format json` that calls one subagent, then resume it once. Record the exact field names for per model usage, `total_cost_usd`, and `permission_denials`. Confirm whether subagent tokens are included in the result. Confirm the resumed result reports the conversation's cumulative totals. Find the session transcript `.jsonl` path on Windows, the shape of its `usage` blocks, and where subagent transcripts are stored. Update section 5A to the real names before STORY-C10.
+9. How a project script finds the installed `adm` plugin's folder without `CLAUDE_PLUGIN_ROOT` (D17). Check `claude plugin list` and its JSON output for an install path, on the Windows laptop in Git Bash and from inside a `git worktree add` folder. Record the command `crew.sh` will use and what it prints when the plugin is missing or disabled.
+10. Project skills in `.claude/skills/` load in a `-p` run started inside a worktree, and the `UserPromptExpansion` hook receives `command_name` for `/crew-build` in a form `adm-check.sh` reduces to `crew-build`. Show the hook input.
 
 ## 10. ADR text for the kit
 
@@ -514,6 +550,36 @@ A wrong Owns list can still produce conflicting PRs, caught at merge. Using the 
 project's tier, because the product does not run unattended. Only its delivery does.
 ```
 
+```markdown
+# 0002 Crew lives in the project template
+
+- status: proposed
+- date: 2026-12-03
+- deciders: architect
+
+## Context
+The crew could ship in the adm plugin, where every project gets it on plugin update, or in
+adm-project-template, where each project carries its own copy. The architect wants the crew to be part
+of each project.
+
+## Options
+1. Whole crew in the plugin.
+2. Crew in the template, safety guards in the plugin.
+3. Crew and its guards in the template, as project hooks.
+
+## Decision
+Option 2. The supervisor scripts, allowlist, config example, crew skills, and crew tests live in the
+template and are copied into each project. The guards that keep the crew safe stay in the plugin:
+the command gate, the control file and Owns guard, the Bash guard, and the readiness check. Claude
+cannot edit the crew files in a project. They change only through scripts/sync-template.sh.
+
+## Consequences
+Each project's CI tests its own copy of the crew. A crew fix reaches a project only when the architect
+syncs it, so projects can run different crew versions. Guard fixes still reach every project on plugin
+update. The crew depends on finding the installed plugin and refuses to start without it. Repos added
+with /adm:init have no template history to sync from.
+```
+
 ## 11. Residual risks to state in the README
 
 1. The crew acts with the architect's own `gh` login, so GitHub can't tell the architect's label from one the crew applies. The protection is that no crew component has a label tool and a test enforces it. True separation needs a GitHub App or bot account for the crew.
@@ -521,11 +587,13 @@ project's tier, because the product does not run unattended. Only its delivery d
 3. Three engineers plus their Opus reviewer subagents share one plan limit. Expect long waits between resets on large backlogs.
 4. A weekly limit can pause the crew for days. That is by design under D12.
 5. The kit's hooks are seatbelts, as the README already says. Branch protection on `main` is the real control, so `scripts/protect-main.sh` must have run in every project that uses the crew.
+6. Each project carries its own copy of the crew. A crew fix reaches a project only when the architect runs `scripts/sync-template.sh` there, so two projects can run different crew versions. `.template-base` shows which template commit a project last synced to.
+7. Repos added to the kit with `/adm:init` did not start from the template, so `sync-template.sh` has no starting commit for them. Copy the crew files from the template by hand, or pass `--base` with the template commit the repo matches most closely.
 
 ## 12. Definition of done
 
 1. Every story's acceptance criteria met, with the check output shown.
-2. `tests/guard-tests.sh`, `tests/adm-tests.sh`, and `tests/crew-tests.sh` pass locally and in CI. `claude plugin validate .` passes.
-3. Every template change mirrored into `adm-project-template`.
+2. adm-kit's `tests/guard-tests.sh` and `tests/adm-tests.sh`, and the template's `tests/crew/crew-tests.sh`, pass locally and in each repo's CI. `claude plugin validate .` passes in adm-kit.
+3. Crew files exist only in `adm-project-template`. adm-kit changes are limited to the guards, `/adm:code-ready`, `templates/gitignore`, and the method docs. Any change to a file both repos carry, such as the principles template, is made in both. The adm-kit pull request merges before the template pull request.
 4. The findings file from section 9 is committed, and the manual Windows checks are recorded in it.
-5. The README and ADR 0001 are updated. No secrets in code or history.
+5. Both READMEs and ADRs 0001 and 0002 are updated. No secrets in code or history.
