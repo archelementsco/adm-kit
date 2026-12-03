@@ -17,13 +17,14 @@ Paths are relative to `docs/architecture-repository/`. Confirm the Architecture 
 
 1. Read the story. Medium and Large: the backlog in `architecture-landscape/implementation-and-migration-plan.md`. Small: the requirement checklist item in README.md (for example REQ-1). Then read its REQ IDs in the register, the relevant ADD sections, ADRs, contracts, and the building block catalog.
 2. Create branch `story/$ARGUMENTS-<slug>`.
-3. Write a short plan: files to touch, tests to add, building blocks used, risks. Ask for Approve, Revise, or Discuss with AskUserQuestion. Write no code before approval.
+3. Write a short plan: files to touch, tests to add, building blocks used, risks, any new dependency with why it is needed, any permission it adds or widens, and the platform docs you checked through the documentation MCP server (never from memory). Ask for Approve, Revise, or Discuss with AskUserQuestion. Write no code before approval.
 4. Delegate test writing to the `test-engineer` subagent. Tests come first from the task AC, named by AC ID, failing for the right reason.
 5. Implement task by task in small bounded units. If the story grows past roughly 400 changed lines or crosses more than one building block, stop and propose a split.
-6. If the implementation needs anything the architecture does not specify, stop. Either drop it or raise `/adm:change`.
-7. Run lint, type check, and the full suite. Fix until green.
+6. If the implementation needs anything the architecture does not specify, stop. Either drop it or raise `/adm:change`. If a choice would bend a principle or an accepted ADR, stop, cite it, and draft an ADR. If current platform docs contradict CLAUDE.md, stop and say so.
+7. Run lint, type check, and the full suite. Fix until green. Follow every rule in the CLAUDE.md Code review guardrails section. If the story adds or widens a permission or data store, add its row to `solutions-landscape/permissions-register.md`.
 8. Phase G review for the tier. Small: self review of the diff against the acceptance criteria. Medium: self review against the Architecture Principles, written into the PR body. Large: both, and the work package later gets `/adm:compliance`. Then run the `reviewer` subagent on the story. Fix every important finding. List minor findings you chose not to fix and why.
 9. If the story touches identity, data handling, infrastructure, or external input, run the `security-reviewer` subagent.
-10. Commit naming the story. Push and open a PR. The PR body lists each AC with its proof and each REQ ID covered.
-11. Update the register trace column with the test names. Update adm-status.md.
-12. When every story in the work package is merged, tell the architect to run `/adm:compliance <WP>`.
+10. Stop for review. Show the diff summary, the check output, the review findings, and anything deferred. Ask for Approve, Revise, or Discuss with AskUserQuestion. Commit only on Approve.
+11. Commit naming the story. Push and open a PR. The PR body lists each AC with its proof and each REQ ID covered.
+12. Update the register trace column with the test names. Update adm-status.md.
+13. When every story in the work package is merged, tell the architect to run `/adm:compliance <WP>`. After every few stories, suggest `/adm:code-review`.

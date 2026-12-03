@@ -22,7 +22,7 @@ Paths are relative to `docs/architecture-repository/`.
      modules/<building-block>/
      envs/$ARGUMENTS/
    ```
-3. Every resource carries the required tags and maps to an SBB. Secrets from the vault. No public endpoints unless an ADR allows it.
+3. Every resource carries the required tags and maps to an SBB. Secrets from the vault. No public endpoints unless an ADR allows it. Every role assignment, identity grant, and data store has a row with a reason in `solutions-landscape/permissions-register.md`. Add missing rows in the same change.
 4. Run format, validate, and a static scan (tflint, checkov, or the equivalent if installed).
 5. Run the plan. Save it as `infra/envs/$ARGUMENTS/plan.txt`.
 6. Summarize in plain words: resources to add, change, destroy, and the monthly cost change. Put anything destroyed in bold.

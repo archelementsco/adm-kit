@@ -37,6 +37,9 @@ Paths are relative to `docs/architecture-repository/`. Read `architecture-capabi
 1. Small: write a one line principles statement for README. Medium: principles become a section of the Architecture Vision. Large: keep `architecture-capability/architecture-principles.md`.
 2. For client work, client principles and standards win. Show each conflict with the defaults and its resolution. Load client standards into `standards-information-base/engineering-standards.md`.
 3. Record constraints from this phase as CON entries in the requirements register (or the README checklist for Small).
+4. Large: write the Implications of each principle as checkable rules and fill the first self assessment in `architecture-principles.md`.
+5. Leave every definition in `architecture-metamodel/glossary.md` as `TODO(developer)`. Tell the architect the glossary is theirs to write. Never fill one in.
+6. Fill `docs/setup.md` with the toolchain, the Claude Code tooling, and the documentation MCP servers for the project's platform, each with a verify command. Run each verify command that needs no sign in and record the result. Ask the architect which platform documentation servers they use if you cannot tell.
 
 ## 4. Close
 
