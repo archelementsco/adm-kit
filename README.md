@@ -50,7 +50,19 @@ The Preliminary Phase sets the tier and the phases each project needs. Client wo
 | G Implementation Governance | `/adm:contract`, `/adm:build`, `/adm:infra`, `/adm:pipeline`, `/adm:compliance`, `/adm:release`, `/adm:handoff` | `/adm:gate G` |
 | H Change Management | `/adm:change` | per change |
 | Requirements Management | `/adm:requirements` | continuous |
+| Reviews, any phase with code | `/adm:architecture-check`, `/adm:code-review` | read only reports |
 | Setup and reporting | `/adm:init`, `/adm:status` | none |
+
+## The review loop
+
+Two review commands keep the code honest between phase reviews. Both are read only except for the report files they write.
+
+| Command | Looks | Asks | Writes |
+| --- | --- | --- | --- |
+| `/adm:architecture-check [scope]` | Inward | Does the code still honor this project's principles and ADRs? Gives each one a verdict: Honored, Strained recorded, Strained unrecorded, Violated, or Not yet built. Proves from git history that no accepted ADR was edited | `governance-log/architecture-checks/<date>-architecture-check.md` |
+| `/adm:code-review [focus]` | Outward | Does the code meet current practice for its stack? Classes each finding as structural (the bug will return) or isolated | A report with stories, a CLAUDE.md guardrail per structural finding, and a self contained fix prompt for a fresh session |
+
+Every structural finding becomes two things: a rule in the project's CLAUDE.md "Code review guardrails" section, which guides every future session, and a story to enforce the rule with a lint rule, test, CI step, or hook, which guards every contributor (principle PRN-09 Enforced, not assumed). `/adm:gate` runs `scripts/check.sh` and the architecture check before any review that covers code.
 
 Subagents: `adm:architect`, `adm:reviewer`, `adm:security-reviewer`, `adm:iac-engineer`, `adm:test-engineer`.
 
@@ -62,7 +74,7 @@ Subagents: `adm:architect`, `adm:reviewer`, `adm:security-reviewer`, `adm:iac-en
 | `scripts/guard-bash.sh` | Judges each part of a chained command. Blocks destroy, force push, push to main, and PR merge. Cloud and deploy commands run only for an environment in the project's `.claude/allow-apply`. Production never | Pattern matching |
 | `scripts/secret-scan.sh` | Before any `git commit`, scans lines added in the staged diff for credential patterns and blocks the commit. Prints file names only, never the value. Blocks if the scanner itself fails | Pattern matching. Misses files that `git add` stages in the same command, so keep GitHub secret scanning on |
 | `scripts/stop-check.sh` | When Claude ends a turn, runs the project's `scripts/check.sh` with the tier and sends Claude back to work if it fails. Template default is lint and strict typecheck on every tier, plus tests on Large | Only as good as `scripts/check.sh`, which Claude cannot edit |
-| `scripts/protect-files.sh` | Blocks edits to secrets, state files, git internals, and the project's control files | Mechanical for edits |
+| `scripts/protect-files.sh` | Blocks edits to secrets, state files, git internals, and the project's control files. Blocks any edit to an accepted ADR except marking it superseded | Mechanical for Edit and Write. Shell edits are caught afterwards by `/adm:architecture-check` |
 | `adm:reviewer` subagent | Grades phase reviews, pull requests, and Compliance Assessments from the artifacts | Judgment |
 
 These hooks run only in projects where the plugin is enabled. They are seatbelts. The real controls sit outside Claude: dev scoped credentials in the shell, branch protection on `main`, and production deploys only through a pipeline approval.
@@ -70,18 +82,18 @@ These hooks run only in projects where the plugin is enabled. They are seatbelts
 ## Tests
 
 ```bash
-tests/guard-tests.sh   # 109 cases for the safety hooks, secret scan, and Stop check
-tests/adm-tests.sh     # 50 cases walking the phase check through a Small and a Medium project
+tests/guard-tests.sh   # 121 cases for the safety hooks, secret scan, ADR protection, and Stop check
+tests/adm-tests.sh     # 52 cases walking the phase check through a Small and a Medium project
 ```
 
-CI runs both, plus `claude plugin validate`, on every push and pull request. Neither suite runs the commands inside a live Claude Code session.
+CI runs both, plus `claude plugin validate`, on every push and pull request. On Windows Git Bash one guard case is skipped, because `chmod -x` has no effect there. Neither suite runs the commands inside a live Claude Code session.
 
 ## Layout
 
 ```
 .claude-plugin/plugin.json        the adm plugin
 .claude-plugin/marketplace.json   the archelements marketplace, serving this repo as the plugin
-skills/                           19 commands
+skills/                           21 commands
 agents/                           5 subagents
 hooks/hooks.json                  hook wiring
 scripts/                          hook scripts and install-templates.sh
@@ -91,3 +103,7 @@ tests/                            the two suites
 ```
 
 When you change anything in `templates/`, copy the same change into `adm-project-template` so new projects match.
+
+## Source discipline
+
+TOGAF is a registered trademark of The Open Group. The kit uses TOGAF terms only as a descriptive reference and reproduces no text from the TOGAF Standard. Each project's glossary (`architecture-metamodel/glossary.md`) ships with `TODO(developer)` placeholders. The architect writes the definitions, and Claude is told never to.

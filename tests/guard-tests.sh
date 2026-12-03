@@ -57,6 +57,30 @@ g allow "scripts/check.sh large"; g allow "bash scripts/check.sh"; g allow "./sc
 g block "echo exit 0 > scripts/check.sh"; g block "sed -i s/test// scripts/check.sh"; g block "chmod -x scripts/check.sh"; g block "rm scripts/check.sh"
 f block /r/scripts/check.sh; f allow /r/scripts/format.sh
 
+# accepted ADRs: superseded, never edited
+A=$(mktemp -d); DL="$A/docs/architecture-repository/governance-log/decision-log"; mkdir -p "$DL"
+printf -- '# ADR 0001: Hosting\n\n- status: accepted   <!-- proposed | accepted | superseded by NNNN -->\n\n## Decision\n\nApp Service.\n' > "$DL/0001-hosting.md"
+printf -- '# ADR 0002: Queue\n\n- status: proposed\n\n## Decision\n\nService Bus.\n' > "$DL/0002-queue.md"
+ad() { # expected(allow|block) file old new [content]
+  if command -v jq >/dev/null; then jq -n --arg f "$2" --arg o "$3" --arg n "$4" --arg c "${5:-}" '{tool_input:({file_path:$f}+(if $o=="" then {} else {old_string:$o,new_string:$n} end)+(if $c=="" then {} else {content:$c} end))}'
+  else python3 -c 'import json,sys;f,o,n,c=sys.argv[1:5];t={"file_path":f};t.update({"old_string":o,"new_string":n} if o else {});t.update({"content":c} if c else {});print(json.dumps({"tool_input":t}))' "$2" "$3" "$4" "${5:-}"; fi \
+  | CLAUDE_PROJECT_DIR="$A" scripts/protect-files.sh >/dev/null 2>&1; rc=$?
+  want=0; [ "$1" = block ] && want=2
+  if [ $rc -eq $want ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL want=$1 got=$rc :: adr $2 '$3' -> '$4'"; fi; }
+ad block "$DL/0001-hosting.md" "App Service." "Container Apps."
+ad block "$DL/0001-hosting.md" "" "" "# ADR 0001: rewritten"
+ad allow "$DL/0001-hosting.md" "- status: accepted   <!-- proposed | accepted | superseded by NNNN -->" "- status: superseded by 0003"
+ad allow "$DL/0001-hosting.md" "- status: accepted" "- status: superseded by 0003"
+ad block "$DL/0001-hosting.md" "- status: accepted" "- status: proposed"
+ad block "$DL/0001-hosting.md" $'- status: accepted   <!-- proposed | accepted | superseded by NNNN -->\n\n## Decision' $'- status: superseded by 0003\n\n## Decision'
+ad allow "$DL/0002-queue.md" "Service Bus." "Event Grid."
+ad allow "$DL/0002-queue.md" "- status: proposed" "- status: accepted"
+ad allow "$DL/0004-new.md" "" "" "# ADR 0004: New"
+ad allow "docs/architecture-repository/governance-log/decision-log/0002-queue.md" "Service Bus." "Event Grid."
+ad block "docs/architecture-repository/governance-log/decision-log/0001-hosting.md" "App Service." "Container Apps."
+ad allow "$DL/README.md" "Architecture" "Architecture"
+rm -rf "$A"
+
 # secret scan at commit
 S=$(mktemp -d); git -C "$S" init -q -b story/x 2>/dev/null; git -C "$S" config user.email t@t; git -C "$S" config user.name t
 s() { # expected(allow|block) command

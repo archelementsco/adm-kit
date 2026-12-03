@@ -15,7 +15,7 @@ set_level() { sed -i.bak -E "s/^\| $1 \| [A-Za-z]+ \|/| $1 | $2 |/" "$TA" && rm 
 # ---------- Small
 setup
 STAGE="small: fresh"
-c allow preliminary; c allow lean-start; c allow gate P; c allow status; c allow change "retailor: x"; c allow requirements trace
+c allow preliminary; c allow lean-start; c allow gate P; c allow status; c allow change "retailor: x"; c allow requirements trace; c allow architecture-check; c allow code-review security
 c block build REQ-1; h block adm:build REQ-1; h allow adm:lean-start ""; h allow adm:init ""
 STAGE="small: approved at P"
 for p in "Preliminary" "A Architecture Vision" "D Technology" "G Implementation Governance"; do set_level "$p" light; done
