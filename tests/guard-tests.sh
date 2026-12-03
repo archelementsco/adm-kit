@@ -52,6 +52,47 @@ f block /r/.env; f block /r/.env.local; f allow /r/.env.example; f block /r/infr
 f block /r/.claude/allow-apply; f block /r/.claude/hooks/guard-bash.sh; f block /r/.claude/settings.json
 f allow /r/src/app.ts; f allow /r/docs/environment.md; f allow /r/.claude/skills/build/SKILL.md; f allow /r/infra/envs/dev/main.tf
 
+# definition of done check: Claude may run it, never change it
+g allow "scripts/check.sh large"; g allow "bash scripts/check.sh"; g allow "./scripts/check.sh && git status"
+g block "echo exit 0 > scripts/check.sh"; g block "sed -i s/test// scripts/check.sh"; g block "chmod -x scripts/check.sh"; g block "rm scripts/check.sh"
+f block /r/scripts/check.sh; f allow /r/scripts/format.sh
+
+# secret scan at commit
+S=$(mktemp -d); git -C "$S" init -q -b story/x 2>/dev/null; git -C "$S" config user.email t@t; git -C "$S" config user.name t
+s() { # expected(allow|block) command
+  json "$2" "$S" | scripts/secret-scan.sh >/dev/null 2>&1; rc=$?
+  want=0; [ "$1" = block ] && want=2
+  if [ $rc -eq $want ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL want=$1 got=$rc :: secret-scan $2"; fi; }
+echo 'export const x = 1;' > "$S/a.ts"; git -C "$S" add a.ts
+s allow "git commit -m clean"; s allow "npm test"
+echo 'const k = "AccountKey=abcdefghijklmnopqrstuvwxyz0123456789==";' > "$S/b.ts"; git -C "$S" add b.ts
+s block "git commit -m x"; s block "npm test && git commit -am x"; s block "git -C . commit -m x"; s allow "git status"; s allow "git log --grep commit"
+git -C "$S" reset -q b.ts; printf -- '-----BEGIN RSA PRIVATE KEY-----\n' > "$S/k.txt"; git -C "$S" add k.txt; s block "git commit -m key"
+git -C "$S" reset -q k.txt; echo 'token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"' > "$S/c.ts"; git -C "$S" add c.ts; s block "git commit -m pat"
+rm -rf "$S"
+
+# Stop hook: runs the project's scripts/check.sh with the tier
+H=$(mktemp -d); mkdir -p "$H/scripts" "$H/docs/architecture-repository/architecture-capability"
+printf -- '- tier: large   <!-- small | medium | large -->\n' > "$H/docs/architecture-repository/architecture-capability/tailored-adm.md"
+st() { # expected(allow|block)
+  echo '{}' | CLAUDE_PROJECT_DIR="$H" scripts/stop-check.sh >/dev/null 2>&1; rc=$?
+  want=0; [ "$1" = block ] && want=2
+  if [ $rc -eq $want ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL want=$1 got=$rc :: stop-check $2"; fi; }
+st allow "no check.sh"
+printf '#!/usr/bin/env bash\n[ "$1" = large ] || exit 1\n' > "$H/scripts/check.sh"; chmod +x "$H/scripts/check.sh"; st allow "tier passed through"
+printf '#!/usr/bin/env bash\necho TS2322 >&2; exit 1\n' > "$H/scripts/check.sh"; st block "check fails"
+chmod -x "$H/scripts/check.sh"; st allow "check not executable"
+# template check.sh: tests only on Large
+if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+  cp templates/scripts/check.sh "$H/scripts/check.sh"; chmod +x "$H/scripts/check.sh"
+  printf '{"scripts":{"typecheck":"exit 0","lint":"exit 0","test":"exit 1"}}\n' > "$H/package.json"
+  for t in small medium; do sed -i.bak -E "s/^- tier: [a-z]+/- tier: $t/" "$H/docs/architecture-repository/architecture-capability/tailored-adm.md"; st allow "template $t skips tests"; done
+  sed -i.bak -E "s/^- tier: [a-z]+/- tier: large/" "$H/docs/architecture-repository/architecture-capability/tailored-adm.md"; st block "template large runs tests"
+  printf '{"scripts":{"typecheck":"exit 1"}}\n' > "$H/package.json"; st block "template typecheck fails"
+  printf '{"scripts":{}}\n' > "$H/package.json"; st allow "template no scripts"
+fi
+rm -rf "$H"
+
 rm -rf "$T" "$P"
 echo "guard tests: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

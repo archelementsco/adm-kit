@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Edit and Write. Stops Claude from touching secrets, state, git internals,
-# and the kit's own control files.
+# and the kit's own control files, including the definition of done check scripts/check.sh.
 
 INPUT=$(cat)
 if command -v jq >/dev/null 2>&1; then
@@ -22,7 +22,7 @@ case "$FILE" in
   */.git/*|.git/*)
     echo "Blocked: do not edit git internals." >&2
     exit 2 ;;
-  */.claude/allow-apply|.claude/allow-apply|*/.claude/hooks/*|.claude/hooks/*|*/.claude/settings.json|.claude/settings.json|*/.claude/settings.local.json|.claude/settings.local.json)
+  */.claude/allow-apply|.claude/allow-apply|*/scripts/check.sh|scripts/check.sh|*/.claude/hooks/*|.claude/hooks/*|*/.claude/settings.json|.claude/settings.json|*/.claude/settings.local.json|.claude/settings.local.json)
     echo "Blocked: $FILE is one of the kit's control files. The architect edits these, not Claude." >&2
     exit 2 ;;
 esac

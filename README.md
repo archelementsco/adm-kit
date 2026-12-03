@@ -60,6 +60,8 @@ Subagents: `adm:architect`, `adm:reviewer`, `adm:security-reviewer`, `adm:iac-en
 | --- | --- | --- |
 | `scripts/adm-check.sh` | Blocks a phase command when the tailoring is not approved, the phase was skipped, an earlier review is not approved, or a required Architecture Contract is not signed | Mechanical |
 | `scripts/guard-bash.sh` | Judges each part of a chained command. Blocks destroy, force push, push to main, and PR merge. Cloud and deploy commands run only for an environment in the project's `.claude/allow-apply`. Production never | Pattern matching |
+| `scripts/secret-scan.sh` | Before any `git commit`, scans lines added in the staged diff for credential patterns and blocks the commit. Prints file names only, never the value. Blocks if the scanner itself fails | Pattern matching. Misses files that `git add` stages in the same command, so keep GitHub secret scanning on |
+| `scripts/stop-check.sh` | When Claude ends a turn, runs the project's `scripts/check.sh` with the tier and sends Claude back to work if it fails. Template default is lint and strict typecheck on every tier, plus tests on Large | Only as good as `scripts/check.sh`, which Claude cannot edit |
 | `scripts/protect-files.sh` | Blocks edits to secrets, state files, git internals, and the project's control files | Mechanical for edits |
 | `adm:reviewer` subagent | Grades phase reviews, pull requests, and Compliance Assessments from the artifacts | Judgment |
 
@@ -68,7 +70,7 @@ These hooks run only in projects where the plugin is enabled. They are seatbelts
 ## Tests
 
 ```bash
-tests/guard-tests.sh   # 82 cases for the safety hooks
+tests/guard-tests.sh   # 109 cases for the safety hooks, secret scan, and Stop check
 tests/adm-tests.sh     # 50 cases walking the phase check through a Small and a Medium project
 ```
 

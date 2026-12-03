@@ -8,6 +8,7 @@ put CLAUDE.md CLAUDE.md
 put docs/architecture-repository docs/architecture-repository
 put .claude/allow-apply .claude/allow-apply
 put scripts/format.sh scripts/format.sh
+put scripts/check.sh scripts/check.sh
 put gitignore .gitignore
 for d in contracts infra/modules infra/envs; do mkdir -p "$DEST/$d"; [ -n "$(ls -A "$DEST/$d")" ] || touch "$DEST/$d/.gitkeep"; done
-chmod +x "$DEST/scripts/format.sh" 2>/dev/null || true
+chmod +x "$DEST/scripts/format.sh" "$DEST/scripts/check.sh" 2>/dev/null || true

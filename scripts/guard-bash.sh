@@ -8,7 +8,7 @@
 #      its target environment is listed in .claude/allow-apply. The environment comes from the directory
 #      (-chdir=, a cd earlier in the command, or the shell's working directory) when that names envs/<name>.
 #      Otherwise it comes from environment words in the command itself. Production is never allowed.
-#   4. Stops Bash from changing the kit's own control files.
+#   4. Stops Bash from changing the kit's own control files, including scripts/check.sh. Running check.sh is allowed.
 #
 # This is a seatbelt. Scripts, SDK calls, and tools it has never heard of get past it.
 # The real controls are dev only credentials in this shell and branch protection on the remote.
@@ -99,12 +99,13 @@ while IFS= read -r SEG || [ -n "$SEG" ]; do
   has "$SEG" "(^|$S)gh$S+pr$S+merge" \
     && block "merging a pull request is the architect's approval. Ask the architect to merge."
 
-  # 2. The kit's own controls. Reading is fine. Anything else is blocked.
-  if has "$SEG" "\.claude/(allow-apply|hooks|settings)"; then
+  # 2. The kit's own controls. Reading is fine, and running scripts/check.sh is fine. Anything else is blocked.
+  if has "$SEG" "^(bash$S+|sh$S+)?(\./)?scripts/check\.sh($S|$)" && ! has "$SEG" ">"; then continue; fi
+  if has "$SEG" "\.claude/(allow-apply|hooks|settings)|scripts/check\.sh"; then
     FIRST="$(printf '%s' "$SEG" | awk '{print $1}')"
     case "$FIRST" in
       cat|grep|ls|head|tail|wc|less|file|stat|diff) has "$SEG" ">" && block "writing to the kit's control files." ;;
-      *) block "changing or running the kit's control files (.claude/allow-apply, hooks, settings). The architect edits these." ;;
+      *) block "changing or running the kit's control files (.claude/allow-apply, hooks, settings, scripts/check.sh). The architect edits these." ;;
     esac
   fi
 
