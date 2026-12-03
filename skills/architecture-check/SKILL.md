@@ -1,6 +1,6 @@
 ---
 name: architecture-check
-description: Phase G architecture compliance check for the whole repo. Asks one question, does the code still honor this project's own principles and ADRs, and gives each principle and ADR a verdict. Read only except for its one dated report. Run at every phase gate that covers code, and whenever the architect wants an inward look.
+description: Phase G architecture compliance check for the whole repo. Asks one question, does the code still honor this project's own principles and ADRs, and gives each principle and ADR a verdict. Read only except for its one dated report. Run with since origin/main before every push, at every phase gate that covers code, and whenever the architect wants an inward look.
 argument-hint: "[principle name | ADR number | path | since <git ref>]"
 ---
 
@@ -12,7 +12,7 @@ Paths are relative to `docs/architecture-repository/`.
 
 ## Rules for this command
 
-1. Read only. Write one file: `governance-log/architecture-checks/<YYYY-MM-DD>-architecture-check.md`. Never edit code, ADRs, principles, or other docs. Never commit.
+1. Read only. Write one file: `governance-log/architecture-checks/<YYYY-MM-DD>-architecture-check.md`. Never edit code, ADRs, principles, or other docs. Never commit. If a report for today already exists, add a suffix: `-2`, then `-3`, and so on. Never overwrite an earlier report.
 2. Read the files fresh on every run and trust them over this prompt and over anything you remember from the session.
 3. Report. Do not fix during the check. Fixes come after the architect reads the report.
 

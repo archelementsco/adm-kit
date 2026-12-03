@@ -50,7 +50,7 @@ The Preliminary Phase sets the tier and the phases each project needs. Client wo
 | G Implementation Governance | `/adm:contract`, `/adm:build`, `/adm:infra`, `/adm:pipeline`, `/adm:compliance`, `/adm:release`, `/adm:handoff` | `/adm:gate G` |
 | H Change Management | `/adm:change` | per change |
 | Requirements Management | `/adm:requirements` | continuous |
-| Reviews, any phase with code | `/adm:architecture-check`, `/adm:code-review` | read only reports |
+| Reviews, any phase with code | `/adm:code-review staged` before every commit, `/adm:architecture-check since origin/main` before every push, both in full every few stories | read only reports |
 | Setup and reporting | `/adm:init`, `/adm:status` | none |
 
 ## The review loop
@@ -60,7 +60,9 @@ Two review commands keep the code honest between phase reviews. Both are read on
 | Command | Looks | Asks | Writes |
 | --- | --- | --- | --- |
 | `/adm:architecture-check [scope]` | Inward | Does the code still honor this project's principles and ADRs? Gives each one a verdict: Honored, Strained recorded, Strained unrecorded, Violated, or Not yet built. Proves from git history that no accepted ADR was edited | `governance-log/architecture-checks/<date>-architecture-check.md` |
-| `/adm:code-review [focus]` | Outward | Does the code meet current practice for its stack? Classes each finding as structural (the bug will return) or isolated | A report with stories, a CLAUDE.md guardrail per structural finding, and a self contained fix prompt for a fresh session |
+| `/adm:code-review [staged | focus]` | Outward | Does the code meet current practice for its stack? Classes each finding as structural (the bug will return) or isolated | A report with stories, a CLAUDE.md guardrail per structural finding, and a self contained fix prompt for a fresh session |
+
+Claude runs `/adm:code-review staged` before every commit and `/adm:architecture-check since origin/main` before every push. Each finding is fixed, or the architect chooses to ignore it and the reason goes in the pull request. Claude never ignores a finding on its own.
 
 Every structural finding becomes two things: a rule in the project's CLAUDE.md "Code review guardrails" section, which guides every future session, and a story to enforce the rule with a lint rule, test, CI step, or hook, which guards every contributor (principle PRN-09 Enforced, not assumed). `/adm:gate` runs `scripts/check.sh` and the architecture check before any review that covers code.
 
