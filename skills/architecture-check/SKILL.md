@@ -63,7 +63,7 @@ Give every principle and every accepted ADR one verdict:
 | Violated | The code contradicts it |
 | Not yet built | The plan has not reached the work that would show it |
 
-Glossary entries marked `TODO(developer)` are expected. They are not a finding.
+A TOGAF term used in the project's documents but missing from `architecture-metamodel/glossary.md` is a minor drift finding.
 
 ## Report
 
