@@ -81,7 +81,12 @@ st() { # expected(allow|block)
 st allow "no check.sh"
 printf '#!/usr/bin/env bash\n[ "$1" = large ] || exit 1\n' > "$H/scripts/check.sh"; chmod +x "$H/scripts/check.sh"; st allow "tier passed through"
 printf '#!/usr/bin/env bash\necho TS2322 >&2; exit 1\n' > "$H/scripts/check.sh"; st block "check fails"
-chmod -x "$H/scripts/check.sh"; st allow "check not executable"
+chmod -x "$H/scripts/check.sh"
+if [ -x "$H/scripts/check.sh" ]; then
+  echo "SKIP stop-check check not executable (chmod -x has no effect here)"
+else
+  st allow "check not executable"
+fi
 # template check.sh: tests only on Large
 if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
   cp templates/scripts/check.sh "$H/scripts/check.sh"; chmod +x "$H/scripts/check.sh"
