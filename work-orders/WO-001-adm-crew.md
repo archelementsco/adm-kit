@@ -458,6 +458,8 @@ Code gate checks, in this order. All are read from the main checkout.
 5. Medium and Large: the backlog in the Implementation and Migration Plan has at least one story with story level AC and a task level AC under every task.
 6. An active `override` in `adm-status.md` is reported as a warning with its reason. It makes the gate pass, the same as `adm-check.sh`.
 
+With no `tailored-adm.md` the hook allows everything, so the report says the kit is not installed, names `/adm:init`, and exits 0. With an override active the verdict is `ready (override: <reason>)`, exit 0, and what the override covers is listed as warnings.
+
 Checks 1 to 3 decide the verdict, because they are what the hook enforces. Checks 4 and 5 are reported as findings with the verdict `ready with findings` when 1 to 3 pass, so the command never disagrees with the hook.
 
 Tasks
