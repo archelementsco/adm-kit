@@ -27,6 +27,30 @@ case "$FILE" in
     exit 2 ;;
 esac
 
+# Crew files (WO-001 D15). The crew runs unattended on these, so only the architect changes them, by syncing the template.
+case "$FILE" in
+  */.claude/crew.conf|.claude/crew.conf|*/.claude/crew.conf.*|.claude/crew.conf.*|*/.claude/crew/*|.claude/crew/*|\
+  */scripts/crew.sh|scripts/crew.sh|*/scripts/crew-*.sh|scripts/crew-*.sh|*/scripts/crew-allowed-tools.txt|scripts/crew-allowed-tools.txt|\
+  */.claude/skills/crew-*/*|.claude/skills/crew-*/*|*/tests/crew/*|tests/crew/*)
+    echo "Blocked: $FILE is a crew file. The architect changes crew files by syncing the template (scripts/sync-template.sh)." >&2
+    exit 2 ;;
+esac
+
+# Story worktrees. Only the engineer running inside a worktree edits files in it. Paths compare without case,
+# because Windows hands over drive letters and separators in either form.
+lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+LFILE="$(lc "$FILE")"
+case "$LFILE" in
+  */.claude/worktrees/*|.claude/worktrees/*)
+    LROOT="$(lc "${CLAUDE_PROJECT_DIR:-}")"; LROOT="${LROOT//\\//}"; LROOT="${LROOT%/}"
+    REST="${LFILE#"$LROOT"/}"
+    case "$REST" in
+      */.claude/worktrees/*|.claude/worktrees/*)
+        echo "Blocked: $FILE is inside a crew story worktree. Only that story's engineer edits it." >&2
+        exit 2 ;;
+    esac ;;
+esac
+
 # Accepted ADRs are superseded, never edited. The one allowed edit turns the status line into
 # "- status: superseded by NNNN". Anything else, including a Write over the whole file, is blocked.
 case "$FILE" in

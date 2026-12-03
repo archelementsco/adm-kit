@@ -310,8 +310,11 @@ Tasks
 ### STORY-C1 Config, state, and protection
 
 Story acceptance criteria
-- AC1 Given a project from the template, when it updates the plugin, then Claude edits to `.claude/crew/`, `.claude/worktrees/`, `.claude/crew.conf`, and every crew file the template ships are blocked, and the state and worktree folders are gitignored.
-- AC2 Given no `.claude/crew.conf`, when the crew starts, then it refuses with the exact lines to add, including `architect_login`.
+- AC1 Given a project from the template, when it updates the plugin, then Claude edits to `.claude/crew/`, `.claude/crew.conf`, and every crew file the template ships are blocked, and the state and worktree folders are gitignored. Edits inside `.claude/worktrees/<name>/` are blocked unless `CLAUDE_PROJECT_DIR` is that worktree, so the main session cannot touch a story worktree and an engineer edits only its own. A blanket block would stop every engineer.
+- AC2 moved to TASK-C3.1, because it needs `crew.sh`. Given no `.claude/crew.conf`, when the crew starts, then it refuses with the exact lines to add, including `architect_login`.
+- AC3 Given the main session, then Claude may run `scripts/crew.sh` and `tests/crew/crew-tests.sh` without a redirect, the same way it runs `scripts/check.sh`, so `/crew-start` and the crew tests work. Every other Bash use of a crew file except reading is blocked.
+
+`.claude/crew.conf` holds one `key=value` per line with `#` comments. `crew.sh` parses it and never sources it, so the file cannot run code. `extra_allowed_tools` is comma separated.
 
 Tasks
 - TASK-C1.1 (template, and kit `templates/gitignore` for `/adm:init` repos) Add `.claude/crew/` and `.claude/worktrees/` to the template repo's `.gitignore` and to `templates/gitignore`.

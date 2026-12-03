@@ -99,13 +99,14 @@ while IFS= read -r SEG || [ -n "$SEG" ]; do
   has "$SEG" "(^|$S)gh$S+pr$S+merge" \
     && block "merging a pull request is the architect's approval. Ask the architect to merge."
 
-  # 2. The kit's own controls. Reading is fine, and running scripts/check.sh is fine. Anything else is blocked.
-  if has "$SEG" "^(bash$S+|sh$S+)?(\./)?scripts/check\.sh($S|$)" && ! has "$SEG" ">"; then continue; fi
-  if has "$SEG" "\.claude/(allow-apply|hooks|settings)|scripts/check\.sh"; then
+  # 2. The kit's own controls, including the crew files (WO-001 D15). Reading is fine, and running
+  #    scripts/check.sh, scripts/crew.sh, and the crew tests is fine. Anything else is blocked.
+  if has "$SEG" "^(bash$S+|sh$S+)?(\./)?(scripts/check\.sh|scripts/crew\.sh|tests/crew/crew-tests\.sh)($S|$)" && ! has "$SEG" ">"; then continue; fi
+  if has "$SEG" "\.claude/(allow-apply|hooks|settings)|scripts/check\.sh|\.claude/crew(\.conf|/)|\.claude/skills/crew-|scripts/crew(\.sh|-[A-Za-z0-9_-]+\.(sh|txt))|tests/crew/"; then
     FIRST="$(printf '%s' "$SEG" | awk '{print $1}')"
     case "$FIRST" in
       cat|grep|ls|head|tail|wc|less|file|stat|diff) has "$SEG" ">" && block "writing to the kit's control files." ;;
-      *) block "changing or running the kit's control files (.claude/allow-apply, hooks, settings, scripts/check.sh). The architect edits these." ;;
+      *) block "changing or running the kit's control files (.claude/allow-apply, hooks, settings, scripts/check.sh, and the crew files). The architect edits these." ;;
     esac
   fi
 
