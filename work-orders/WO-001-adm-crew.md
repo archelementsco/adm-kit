@@ -189,7 +189,7 @@ Result schema:
     "tasks_open": { "type": "array", "items": { "type": "string" } },
     "tests_added": { "type": "array", "items": { "type": "string" } },
     "checks": { "type": "string", "description": "Last scripts/check.sh outcome: pass or fail with the failing step" },
-    "review": { "type": "string", "description": "Reviewer outcome: important and minor finding counts, and what was left open" }
+    "review": { "type": "string", "description": "Reviewer, code review, and architecture check outcomes: finding counts, and what was left open" }
   }
 }
 ```
@@ -363,26 +363,27 @@ Tasks
 ### STORY-C6 Crew build skill and Owns guard
 
 Story acceptance criteria
-- AC1 Given a ready story, when `/adm:crew-build <STORY-ID> #<n>` runs unattended, then it follows `/adm:build` steps 1 and 4 to 10 and 12 to 13 with the crew rules below, opens a PR, and returns a valid structured result.
+- AC1 Given a ready story, when `/adm:crew-build <STORY-ID> #<n>` runs unattended, then it follows `/adm:build` steps 1, 4 to 11, and 13 to 14 with the crew rules below, opens a PR, and returns a valid structured result.
 - AC2 Given an Edit or Write outside the story's `Owns:` globs, then `protect-files.sh` blocks it when `ADM_CREW_OWNS` is set.
 - AC3 Given any reason the story can't finish inside its scope, then the skill returns `blocked` with that reason and does not ask a question.
 
-Crew rules the skill states, replacing `/adm:build` steps 2, 3, and 11:
+Crew rules the skill states, replacing `/adm:build` steps 2, 3, and 12. Step numbers follow adm-kit PR #5, which adds `/adm:code-review staged` before every commit (step 11) and `/adm:architecture-check since origin/main` before every push (step 13). Merge PR #5 before STORY-C6.
 
 1. The branch and worktree already exist. Do not create or switch branches.
 2. Write the plan into the PR body, not into a question. The architect's `crew:ready` label is the plan approval (D13).
-3. Return `blocked` instead of asking when the work needs: a file outside `Owns:`, a new dependency, a new or widened permission, a new ADR or change request, anything the architecture does not specify, a decision between options, or a reviewer important finding it cannot fix. Commit work in progress to the story branch first.
+3. Return `blocked` instead of asking when the work needs: a file outside `Owns:`, a new dependency, a new or widened permission, a new ADR or change request, anything the architecture does not specify, a decision between options, a reviewer important finding it cannot fix, or a review finding rule 6 does not let it settle. Commit work in progress to the story branch first.
 4. Never edit `governance-log/adm-status.md`. Register edits are limited to the trace column of rows for the story's own REQ IDs.
-5. Commit only to the story branch. The PR merge is the commit approval (D13). The PR body holds the plan, each AC with its proof, the REQ IDs, the reviewer table, minor findings left open and why, the run's session ID, and `Closes #<n>`.
+5. Commit only to the story branch. The PR merge is the commit approval (D13). The PR body holds the plan, each AC with its proof, the REQ IDs, the reviewer table, minor findings left open and why, the paths of the code review and architecture check reports, any proposed CLAUDE.md guardrails, the run's session ID, and `Closes #<n>`.
+6. Run `/adm:code-review staged` before every commit and `/adm:architecture-check since origin/main` before the push. Fix every finding inside `Owns:` and run the review again. Only the architect can choose to ignore a finding, and an engineer cannot ask, so any finding still open parks the story as `blocked`. The reason lists each open finding ID with its report path. Never write to the CLAUDE.md guardrails section. List proposed guardrails in the PR body instead.
 
 Tasks
 - TASK-C6.1 Write `skills/crew-build/SKILL.md` with `disable-model-invocation: true`.
-  - AC: crew-tests case 50 runs a real `claude -p` against a fixture project only when `CREW_LIVE=1`, otherwise skipped. The skill text is checked by a grep test for the five crew rules.
-- TASK-C6.2 `ADM_CREW_OWNS` check in `protect-files.sh`, comma separated globs, with `docs/features/` and the register allowed as rule 4 says.
+  - AC: crew-tests case 50 runs a real `claude -p` against a fixture project only when `CREW_LIVE=1`, otherwise skipped. The skill text is checked by a grep test for the six crew rules.
+- TASK-C6.2 `ADM_CREW_OWNS` check in `protect-files.sh`, comma separated globs, with `docs/features/` and the register allowed as rule 4 says, and the review report folders `docs/code-review/` and `governance-log/architecture-checks/` allowed for rule 6.
   - AC: new `f` cases in `tests/guard-tests.sh`, at least 8, allow and block.
 - TASK-C6.3 Add `crew-start` and `crew-build` to the build command group in `adm-check.sh`, and allow `crew-stop`, `crew-status`, and `code-ready` always.
   - AC: new cases in `tests/adm-tests.sh`: blocked before the contract is signed, allowed after, stop, status, and code-ready always allowed.
-- TASK-C6.4 `scripts/crew-allowed-tools.txt` with the engineer allowlist: `Read, Glob, Grep, Edit, Write, Agent, Skill, TodoWrite, Bash(npm ci), Bash(npm run *), Bash(npm test *), Bash(npx tsc *), Bash(./scripts/check.sh *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push origin story/*), Bash(gh pr create *), Bash(gh pr view *)`. The supervisor appends `extra_allowed_tools` from the protected config.
+- TASK-C6.4 `scripts/crew-allowed-tools.txt` with the engineer allowlist: `Read, Glob, Grep, Edit, Write, Agent, Skill, TodoWrite, Bash(npm ci), Bash(npm run *), Bash(npm test *), Bash(npm audit *), Bash(npx tsc *), Bash(./scripts/check.sh *), Bash(git status *), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit *), Bash(git push origin story/*), Bash(gh pr create *), Bash(gh pr view *)`. The supervisor appends `extra_allowed_tools` from the protected config.
   - AC: crew-tests case 26 asserts `gh issue`, `gh label`, `gh api`, `gh pr merge`, and `git push origin main` are not on the effective list.
 
 ### STORY-C7 Command skills
