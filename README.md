@@ -106,4 +106,4 @@ When you change anything in `templates/`, copy the same change into `adm-project
 
 ## Source discipline
 
-TOGAF is a registered trademark of The Open Group. The kit uses TOGAF terms only as a descriptive reference and reproduces no text from the TOGAF Standard. Each project's glossary (`architecture-metamodel/glossary.md`) ships with `TODO(developer)` placeholders. The architect writes the definitions, and Claude is told never to.
+TOGAF is a registered trademark of The Open Group. The kit uses TOGAF terms only as a descriptive reference and reproduces no text from the TOGAF Standard. Each project's glossary (`architecture-metamodel/glossary.md`) ships with the kit's own plain language definitions, and Claude adds terms in its own words as the project uses them.
