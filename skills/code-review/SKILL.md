@@ -1,22 +1,22 @@
 ---
 name: code-review
 description: Full repo code review against current practice for the project's stack, the outward look that complements /adm:architecture-check. Classes each finding as structural or isolated, turns every structural finding into a CLAUDE.md guardrail and a story to enforce it with a tool, and writes a self contained fix prompt for a fresh session. Read only except for its report, its fix prompt, and the guardrails section.
-argument-hint: "[focus: security | a path | an area]"
-disable-model-invocation: true
+argument-hint: "[staged | focus: security | a path | an area]"
 ---
 
 # Code review $ARGUMENTS
 
-`/adm:architecture-check` asks whether the code honors this project's own decisions. This review asks whether the code meets current industry practice for its stack. Run it every few stories, and before a phase builds on fragile ground.
+`/adm:architecture-check` asks whether the code honors this project's own decisions. This review asks whether the code meets current industry practice for its stack. Run it with `staged` before every commit, on the whole repo every few stories, and before a phase builds on fragile ground.
 
 ## Rules for this command
 
 1. Read only, except for three writes:
    - `docs/code-review/<YYYY-MM-DD>-code-review.md`, the report
-   - `docs/code-review/<YYYY-MM-DD>-fix-prompt.md`, the fix prompt
+   - `docs/code-review/<YYYY-MM-DD>-fix-prompt.md`, the fix prompt, skipped with `staged`
    - new lines in the `## Code review guardrails` section of `CLAUDE.md`, after the architect approves them
 2. Never fix code during the review. Never commit.
 3. Check current practice and platform APIs through the platform's documentation MCP server or official docs, not from memory.
+4. If a report for today already exists, add a suffix to both file names: `-2`, then `-3`, and so on. Never overwrite an earlier report.
 
 ## Read, ranked by risk
 
@@ -24,7 +24,9 @@ disable-model-invocation: true
 2. The source, highest risk first: authentication and authorization, trust boundaries and external input, data access, secrets handling, integrations with other systems. Then the rest.
 3. `solutions-landscape/permissions-register.md` under `docs/architecture-repository/`, to compare requested permissions with what the code uses.
 
-With $ARGUMENTS, review everything lightly and the focus in depth. For a large repo, send the highest risk areas to parallel subagents with only the files and the checks for that area, then merge and deduplicate their findings yourself.
+With `staged`, the focus is the files in `git diff --cached --name-only`. Review them in depth and the rest of the repo lightly, and skip the fix prompt, because the findings are fixed in this session before the commit. If nothing is staged, say so and stop.
+
+With any other $ARGUMENTS, review everything lightly and the focus in depth. For a large repo, send the highest risk areas to parallel subagents with only the files and the checks for that area, then merge and deduplicate their findings yourself.
 
 ## Run
 
