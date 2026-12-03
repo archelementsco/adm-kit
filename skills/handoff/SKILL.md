@@ -23,6 +23,7 @@ Paths are relative to `docs/architecture-repository/`. Build from what exists, n
    - every access holder and how to revoke the architect's access
    - open risks, known debt, dispensations, and recommended next work packages
    - accepted ADRs and the governing baseline
+   - a link to `docs/features/README.md`, with any feature doc found out of date by the last architecture check
 3. Bring the deployed solution inventory in `solutions-landscape/building-blocks.md` up to date.
 4. Run the `reviewer` subagent on both documents against the Phase G criteria.
 5. For client work, remind the architect to transfer repo ownership and IaC state and to remove personal credentials.

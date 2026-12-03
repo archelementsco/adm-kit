@@ -7,6 +7,7 @@ put() { if [ -e "$DEST/$2" ]; then echo "kept existing $2"; else mkdir -p "$(dir
 put CLAUDE.md CLAUDE.md
 put docs/architecture-repository docs/architecture-repository
 put docs/setup.md docs/setup.md
+put docs/features docs/features
 put .claude/allow-apply .claude/allow-apply
 put scripts/format.sh scripts/format.sh
 put scripts/check.sh scripts/check.sh
