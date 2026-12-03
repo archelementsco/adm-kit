@@ -147,7 +147,7 @@ A story is eligible when all of these hold.
 5. No open pull request exists from a `story/<STORY-ID>-*` branch.
 6. Its `Owns:` globs do not overlap any running or paused story's globs, and its `Feature:` differs from every running story's feature. Overlap is conservative: take each glob's literal prefix up to the first wildcard character. Two globs overlap when either prefix is a prefix of the other.
 
-Order eligible stories by work package order in the backlog, then by issue number. Paused stories go first, ahead of new ones.
+Order eligible stories by work package order in the backlog, then by issue number. Paused stories go first, ahead of new ones. Rule 6 also counts the stories picked earlier in the same list, so the picker never returns two stories that overlap each other. The picker reads JSON with `jq`, which the crew preflight checks for. `scripts/crew-pick.sh --why` lists each ready story that is not eligible with its rule, for the crew section of `/adm:code-ready`.
 
 A ready story that fails rule 2 or 3 is not eligible, and the supervisor logs why once per run.
 
