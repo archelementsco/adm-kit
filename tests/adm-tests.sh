@@ -15,6 +15,7 @@ set_level() { sed -i.bak -E "s/^\| $1 \| [A-Za-z]+ \|/| $1 | $2 |/" "$TA" && rm 
 # ---------- Small
 setup
 STAGE="small: fresh"
+grep -qxF '*.sh text eol=lf' "$T/.gitattributes" && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL install did not add .gitattributes with the LF rule [$STAGE]"; }
 c allow preliminary; c allow lean-start; c allow gate P; c allow status; c allow change "retailor: x"; c allow requirements trace; c allow architecture-check; c allow code-review security
 c block build REQ-1; h block adm:build REQ-1; h allow adm:lean-start ""; h allow adm:init ""
 STAGE="small: approved at P"
