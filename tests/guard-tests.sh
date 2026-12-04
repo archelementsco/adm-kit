@@ -57,6 +57,23 @@ g allow "scripts/check.sh large"; g allow "bash scripts/check.sh"; g allow "./sc
 g block "echo exit 0 > scripts/check.sh"; g block "sed -i s/test// scripts/check.sh"; g block "chmod -x scripts/check.sh"; g block "rm scripts/check.sh"
 f block /r/scripts/check.sh; f allow /r/scripts/format.sh
 
+# crew files (WO-001 D15): Claude may read them and run crew.sh and the crew tests, never change them
+f block /r/.claude/crew.conf; f block /r/.claude/crew.conf.example; f block /r/.claude/crew/STOP; f block /r/.claude/crew/engineers/1.json
+f block /r/scripts/crew.sh; f block /r/scripts/crew-pick.sh; f block /r/scripts/crew-report.sh; f block /r/scripts/crew-allowed-tools.txt
+f block /r/.claude/skills/crew-start/SKILL.md; f block /r/.claude/skills/crew-build/SKILL.md; f block /r/tests/crew/crew-tests.sh; f block /r/tests/crew/fixtures/issues.json
+f block 'D:\\r\\scripts\\crew.sh'; f allow /r/scripts/crewmate.sh; f allow /r/src/crew/model.ts; f allow /r/docs/crew.md; f allow /r/.claude/skills/build-crew-docs/SKILL.md
+g allow "scripts/crew.sh status"; g allow "./scripts/crew.sh start --dry-run"; g allow "bash tests/crew/crew-tests.sh"
+g allow "cat .claude/crew.conf"; g allow "cat .claude/crew/crew-status.md"; g allow "grep size .claude/crew.conf.example"
+g block "echo size=9 >> .claude/crew.conf"; g block "touch .claude/crew/STOP"; g block "sed -i s/a/b/ scripts/crew.sh"; g block "rm scripts/crew-pick.sh"
+g block "cp x scripts/crew-allowed-tools.txt"; g block "mv .claude/skills/crew-build/SKILL.md x"; g block "chmod -x tests/crew/crew-tests.sh"
+g block "scripts/crew.sh status > .claude/crew/crew-status.md"; g block "bash scripts/crew-report.sh"; g block "cat x > .claude/crew.conf"
+# story worktrees: the main session may not edit inside .claude/worktrees, an engineer edits its own worktree freely
+WT="$P/.claude/worktrees/crew-STORY-01.1"
+f block "$WT/src/a.ts"; CLAUDE_PROJECT_DIR="$WT" f allow "$WT/src/a.ts"
+CLAUDE_PROJECT_DIR="$WT" f block "$WT/scripts/crew.sh"; CLAUDE_PROJECT_DIR="$WT" f block "$P/.claude/crew/STOP"
+CLAUDE_PROJECT_DIR="$WT" f block "$P/.claude/worktrees/crew-STORY-02.1/src/a.ts"
+CLAUDE_PROJECT_DIR='D:\r' f block 'd:/r/.claude/worktrees/crew-X/a.ts'; CLAUDE_PROJECT_DIR='D:\r\.claude\worktrees\crew-X' f allow 'd:/r/.claude/worktrees/crew-X/a.ts'
+
 # accepted ADRs: superseded, never edited
 A=$(mktemp -d); DL="$A/docs/architecture-repository/governance-log/decision-log"; mkdir -p "$DL"
 printf -- '# ADR 0001: Hosting\n\n- status: accepted   <!-- proposed | accepted | superseded by NNNN -->\n\n## Decision\n\nApp Service.\n' > "$DL/0001-hosting.md"

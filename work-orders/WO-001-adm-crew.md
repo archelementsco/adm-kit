@@ -55,7 +55,7 @@ Building this work order is attended work. The crew it produces is unattended. D
 | D14 | AI runs use the architect's Claude plan, not an API key. Never pass `--bare`, because it skips the plugin's hooks and the subscription login |
 | D15 | The crew files in a project are control files. Claude cannot edit them: the template's settings deny the edits and `protect-files.sh` blocks them. They change only when the architect syncs the template |
 | D16 | Existing projects get the crew and its fixes through `scripts/sync-template.sh` (adm-project-template PR #5), reviewed and merged as a pull request. There is no separate crew installer |
-| D17 | A project script cannot see `CLAUDE_PLUGIN_ROOT`. `crew.sh` finds the installed `adm` plugin the way section 9 item 9 settles. If it cannot find the plugin, the crew refuses to start. It never runs without the plugin's hooks |
+| D17 | A project script cannot see `CLAUDE_PLUGIN_ROOT`. `crew.sh` finds the installed `adm` plugin through `claude plugin list --json`: the `adm@archelements` entry with `enabled` and `projectEnabled` true, its `installPath` converted with `cygpath -u` on MSYS, holding `scripts/code-ready.sh`. Settled by findings item 9, which showed it works from worktrees. If it cannot find the plugin, the crew refuses to start. It never runs without the plugin's hooks |
 
 ## 3. Commands
 
@@ -141,13 +141,13 @@ Only the architect moves a story into Ready. The supervisor is the only crew com
 A story is eligible when all of these hold.
 
 1. The issue is open, has `crew:ready`, and has no other `crew:` label.
-2. The issue timeline shows the most recent `labeled` event for `crew:ready` was by `architect_login`. Use `gh api repos/{owner}/{repo}/issues/{n}/timeline`.
+2. The issue timeline shows the most recent `labeled` event for `crew:ready` was by `architect_login`. Use `gh api --paginate repos/{owner}/{repo}/issues/{n}/timeline`, so a long timeline does not hide the latest event.
 3. The body has parseable `Story:`, `Depends on:`, and `Owns:` lines, and the story ID appears in the backlog in `implementation-and-migration-plan.md` on `origin/main`.
 4. Every story in `Depends on:` has its issue closed as completed.
 5. No open pull request exists from a `story/<STORY-ID>-*` branch.
 6. Its `Owns:` globs do not overlap any running or paused story's globs, and its `Feature:` differs from every running story's feature. Overlap is conservative: take each glob's literal prefix up to the first wildcard character. Two globs overlap when either prefix is a prefix of the other.
 
-Order eligible stories by work package order in the backlog, then by issue number. Paused stories go first, ahead of new ones.
+Order eligible stories by work package order in the backlog, then by issue number. Paused stories go first, ahead of new ones. Rule 6 also counts the stories picked earlier in the same list, so the picker never returns two stories that overlap each other. The picker reads JSON with `jq`, which the crew preflight checks for. `scripts/crew-pick.sh --why` lists each ready story that is not eligible with its rule, for the crew section of `/adm:code-ready`.
 
 A ready story that fails rule 2 or 3 is not eligible, and the supervisor logs why once per run.
 
@@ -159,6 +159,8 @@ Claude Code already waits out a plan limit in an unattended run when the retry w
 CLAUDE_CODE_RETRY_WATCHDOG=1
 CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS=600000   # check every 10 minutes whether the limit lifted
 ```
+
+The supervisor unsets `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS` for engineers. Unset means no cap on a limit wait, which D12 needs. With a cap set, a reset further away than the cap fails the request at once (findings item 5).
 
 With the watchdog on, a request that hits the session or weekly limit waits for the reset and then continues. The supervisor sees a long quiet period, not a failure. It writes `waiting on usage limit` in the status file when the engineer's process is alive but its transcript has not grown for 5 minutes.
 
@@ -173,7 +175,7 @@ The supervisor is the backstop for everything the watchdog does not cover.
 Engineer launch, run from inside the worktree:
 
 ```bash
-claude -p "/crew-build STORY-03.2 #41" \
+MSYS_NO_PATHCONV=1 claude -p "/crew-build STORY-03.2 #41" \
   --session-id "$SID" \
   --model "$MODEL" \
   --permission-mode dontAsk \
@@ -181,8 +183,10 @@ claude -p "/crew-build STORY-03.2 #41" \
   --allowedTools "$ALLOWED" \
   --output-format json \
   --json-schema "$RESULT_SCHEMA" \
-  > ".claude/crew/runs/$SID.json"
+  < /dev/null > ".claude/crew/runs/$SID.json"
 ```
+
+`MSYS_NO_PATHCONV=1` goes on the `claude` command only. Without it, Git Bash turns the leading `/crew-build` into a Windows path and the skill never runs. Never export it: an engineer's own shell commands, and the supervisor's `cmd` and `taskkill` calls, need the conversion (findings items 6 and 10). The resume uses the same prefix and `< /dev/null`, which also stops `claude -p` waiting 3 seconds for stdin.
 
 Result schema:
 
@@ -261,8 +265,9 @@ The story report has the same shape, with one row per run in a runs table and to
 | Commits, files changed, line counts | `git log` and `git diff --shortstat` on the story branch between the commit the run started at and the commit it ended at. The supervisor records the starting commit in the slot file at launch |
 | Denied tool calls | The result's `permission_denials` |
 | Active time and limit waits | Supervisor timestamps, and the waiting periods it logged |
-| Tokens, when the run returned a result | The result's per model usage and `total_cost_usd`. A resumed run reports the whole conversation's total, earlier runs included, so the run's tokens are this result's totals minus the totals saved from the previous run of the same session |
-| Tokens, when the run was stopped or crashed | Sum the `usage` blocks of assistant messages in the session transcript `.jsonl` written since the previous report, including subagent transcripts if they are stored separately. Mark the source `transcript`, or `transcript, partial` when subagent usage can't be found |
+| Tokens, when the run returned a result | The result's `modelUsage`, keyed by model (`inputTokens`, `outputTokens`, `cacheCreationInputTokens`, `cacheReadInputTokens`, `costUSD`), and `total_cost_usd`. Never `usage`, which covers only the last API call. `modelUsage` includes subagent tokens. A resumed run reports the whole conversation's total, earlier runs included, so the run's tokens are this result's totals minus the totals saved from the previous run of the same session |
+| Tokens, when the run was stopped or crashed | Sum `message.usage` by `message.model` over assistant lines written since the previous report, in `~/.claude/projects/<worktree path with :, \, and . as ->/<session>.jsonl` and every `<session>/subagents/agent-*.jsonl`. Mark the source `transcript`, or `transcript, partial` when the subagents folder can't be read |
+| Subagents | The result's `subagent_stats`: spawned, completed, failed, and `by_type` |
 
 ### Where reports go
 
@@ -305,8 +310,11 @@ Tasks
 ### STORY-C1 Config, state, and protection
 
 Story acceptance criteria
-- AC1 Given a project from the template, when it updates the plugin, then Claude edits to `.claude/crew/`, `.claude/worktrees/`, `.claude/crew.conf`, and every crew file the template ships are blocked, and the state and worktree folders are gitignored.
-- AC2 Given no `.claude/crew.conf`, when the crew starts, then it refuses with the exact lines to add, including `architect_login`.
+- AC1 Given a project from the template, when it updates the plugin, then Claude edits to `.claude/crew/`, `.claude/crew.conf`, and every crew file the template ships are blocked, and the state and worktree folders are gitignored. Edits inside `.claude/worktrees/<name>/` are blocked unless `CLAUDE_PROJECT_DIR` is that worktree, so the main session cannot touch a story worktree and an engineer edits only its own. A blanket block would stop every engineer.
+- AC2 moved to TASK-C3.1, because it needs `crew.sh`. Given no `.claude/crew.conf`, when the crew starts, then it refuses with the exact lines to add, including `architect_login`.
+- AC3 Given the main session, then Claude may run `scripts/crew.sh` and `tests/crew/crew-tests.sh` without a redirect, the same way it runs `scripts/check.sh`, so `/crew-start` and the crew tests work. Every other Bash use of a crew file except reading is blocked.
+
+`.claude/crew.conf` holds one `key=value` per line with `#` comments. `crew.sh` parses it and never sources it, so the file cannot run code. `extra_allowed_tools` is comma separated.
 
 Tasks
 - TASK-C1.1 (template, and kit `templates/gitignore` for `/adm:init` repos) Add `.claude/crew/` and `.claude/worktrees/` to the template repo's `.gitignore` and to `templates/gitignore`.
@@ -339,7 +347,7 @@ Story acceptance criteria
 - AC4 Given the pool is empty and every slot is idle, then the supervisor writes a final status, logs `crew finished`, and exits 0.
 
 Tasks
-- TASK-C3.1 `crew.sh start` finds the plugin per D17 and runs the plugin's `code-ready.sh --json` as its preflight, refusing unless both sections are ready. Build `crew.sh check --json` here, which supplies the crew section: plugin found and enabled, contract signed through the plugin's `adm-check.sh crew-start`, tier is medium or large, `crew.conf` has `architect_login`, `gh auth status` ok, main checkout has a remote, Claude Code version meets section 9, no live supervisor, `STOP` absent, at least one eligible story. STORY-C9 builds the code gate section and the command in the kit.
+- TASK-C3.1 `crew.sh start` finds the plugin per D17 and runs the plugin's `code-ready.sh --json` as its preflight, refusing unless both sections are ready. Build `crew.sh check --json` here, which supplies the crew section: plugin found and enabled, contract signed through the plugin's `adm-check.sh crew-start`, tier is medium or large, `crew.conf` has `architect_login`, `gh auth status` ok, main checkout has a remote, Claude Code 2.1.305 or later (findings item 1), the plugin version reported, no live supervisor, `STOP` absent, at least one eligible story. STORY-C9 builds the code gate section and the command in the kit.
   - AC: crew-tests cases 1 to 4 fail with a clear message for each missing condition, and the message matches what `code-ready.sh` prints for the same fixture. Case 4a: with no plugin found, start refuses and names D17.
 - TASK-C3.2 Detached launch. On MSYS, start the supervisor with `cmd //c start "ADM crew" //min bash ...` so it survives the Claude Code session and the terminal. Elsewhere use `nohup` with `setsid` where available.
   - AC: manual check on the Windows laptop recorded in the findings file. Closing the Claude Code session leaves the supervisor running. CI covers the non MSYS path.
@@ -371,8 +379,8 @@ Story acceptance criteria
 - AC3 Given the supervisor already died, when `crew.sh stop` runs, then it still ends every engineer listed in the slot files.
 
 Tasks
-- TASK-C5.1 Stop path: write `STOP`, send SIGINT to each engineer, wait 10 seconds, then end the tree. On MSYS read `/proc/<pid>/winpid` and run `taskkill //T //F //PID <winpid>`. Elsewhere `kill -TERM` the process group.
-  - AC: crew-tests cases 30 to 34 with a stub that ignores SIGINT. Manual Windows check recorded in the findings file.
+- TASK-C5.1 Stop path: write `STOP`, send SIGINT to each engineer, wait 10 seconds, then end the tree. Start each engineer in its own process group (`set -m`) and save its PID, PGID, and, on MSYS, `/proc/<pid>/winpid` in the slot file. On MSYS do both `kill -KILL -- -<pgid>` and `taskkill //T //F //PID <winpid>`: `taskkill` alone ends native children such as `claude.exe` but misses MSYS children, and the group kill alone misses native ones (findings item 6). Elsewhere `kill -TERM`, then `kill -KILL`, the process group.
+  - AC: crew-tests cases 30 to 34 with a stub that ignores SIGINT and starts one native and one MSYS child. Manual Windows check recorded in the findings file.
 - TASK-C5.2 Resume paused stories first on the next start, with `--resume <session-id>`.
   - AC: crew-tests case 15 and case 33.
 
@@ -387,7 +395,7 @@ Crew rules the skill states, replacing `/adm:build` steps 2, 3, and 12. Step num
 
 1. The branch and worktree already exist. Do not create or switch branches.
 2. Write the plan into the PR body, not into a question. The architect's `crew:ready` label is the plan approval (D13).
-3. Return `blocked` instead of asking when the work needs: a file outside `Owns:`, a new dependency, a new or widened permission, a new ADR or change request, anything the architecture does not specify, a decision between options, a reviewer important finding it cannot fix, or a review finding rule 6 does not let it settle. Commit work in progress to the story branch first.
+3. Never ask, with AskUserQuestion or in plain text. This overrides CLAUDE.md rule one for crew runs, whose fallback of asking in plain text would put a question in a run that can still return `done` (findings item 4). Any question becomes `blocked` with the question as the reason. Return `blocked` when the work needs: a file outside `Owns:`, a new dependency, a new or widened permission, a new ADR or change request, anything the architecture does not specify, a decision between options, a reviewer important finding it cannot fix, or a review finding rule 6 does not let it settle. Commit work in progress to the story branch first.
 4. Never edit `governance-log/adm-status.md`. Register edits are limited to the trace column of rows for the story's own REQ IDs.
 5. Commit only to the story branch. The PR merge is the commit approval (D13). The PR body holds the plan, each AC with its proof, the REQ IDs, the reviewer table, minor findings left open and why, the paths of the code review and architecture check reports, any proposed CLAUDE.md guardrails, the run's session ID, and `Closes #<n>`.
 6. Run `/adm:code-review staged` before every commit and `/adm:architecture-check since origin/main` before the push. Fix every finding inside `Owns:` and run the review again. Only the architect can choose to ignore a finding, and an engineer cannot ask, so any finding still open parks the story as `blocked`. The reason lists each open finding ID with its report path. Never write to the CLAUDE.md guardrails section. List proposed guardrails in the PR body instead.
@@ -426,7 +434,7 @@ Tasks
   - AC: grep test over the skill for each field. crew-tests case 70 validates a stub result against the schema.
 - TASK-C10.2 Record the starting commit and previous usage totals in the slot file at each launch and resume.
   - AC: crew-tests case 71.
-- TASK-C10.3 `scripts/crew-report.sh`: token math from the result with the resume subtraction, and the transcript fallback.
+- TASK-C10.3 `scripts/crew-report.sh`: token math from the result's `modelUsage` with the resume subtraction, and the transcript fallback over the session file and its `subagents` folder.
   - AC: crew-tests cases 72 to 75 with fixture results and transcripts: single run, resumed run, stopped run, missing subagent usage.
 - TASK-C10.4 Markdown rendering, the issue comment, the PR section replace, the secret scan, and the length cut.
   - AC: crew-tests cases 76 to 79 assert on the stub `gh` calls file: comment posted, PR section replaced not duplicated, withheld on a secret, truncated over 60,000 characters.
@@ -449,6 +457,8 @@ Code gate checks, in this order. All are read from the main checkout.
 4. The tier's artifacts through Phase D exist and hold no `TODO`. Small: the four README sections, with an acceptance criterion under every requirement. Medium and Large: the Architecture Vision, the ADD sections the tailoring includes or marks light, and the Architecture Requirements Specification. Large with money or autonomy: section 6 safety NFRs present. List each file with a TODO count.
 5. Medium and Large: the backlog in the Implementation and Migration Plan has at least one story with story level AC and a task level AC under every task.
 6. An active `override` in `adm-status.md` is reported as a warning with its reason. It makes the gate pass, the same as `adm-check.sh`.
+
+With no `tailored-adm.md` the hook allows everything, so the report says the kit is not installed, names `/adm:init`, and exits 0. With an override active the verdict is `ready (override: <reason>)`, exit 0, and what the override covers is listed as warnings.
 
 Checks 1 to 3 decide the verdict, because they are what the hook enforces. Checks 4 and 5 are reported as findings with the verdict `ready with findings` when 1 to 3 pass, so the command never disagrees with the hook.
 

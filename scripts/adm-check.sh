@@ -9,10 +9,7 @@
 #   architecture-capability/tailored-adm.md   - selection_status, - reviews_held, and the phase selection table
 #   governance-log/adm-status.md              - reviews_approved, - contract_status, - override
 
-ROOT="${CLAUDE_PROJECT_DIR:-.}"
-REPO="$ROOT/docs/architecture-repository"
-TAILOR="$REPO/architecture-capability/tailored-adm.md"
-STATUS="$REPO/governance-log/adm-status.md"
+. "$(dirname "$0")/adm-lib.sh"   # ROOT, REPO, TAILOR, STATUS, val, level, pos, override_reason
 
 if [ $# -ge 1 ]; then
   NAME="$1"; ARG="${2:-}"
@@ -30,10 +27,7 @@ ARG1="$(printf '%s' "$ARG" | awk '{print $1}')"
 
 [ -f "$TAILOR" ] || exit 0                    # kit not installed here
 
-val() { grep -E "^- $1:" "$2" 2>/dev/null | head -1 | sed -E "s/^- $1:[[:space:]]*//; s/[[:space:]]*<!--.*//; s/[[:space:]]*$//"; }
-level() { grep -E "^\| $1 \|" "$TAILOR" | head -1 | awk -F'|' '{gsub(/ /,"",$3); print $3}'; }
 stop() { echo "ADM check blocked /adm:$NAME: $1" >&2; exit 2; }
-pos() { case "$1" in P) echo 0;; A) echo 1;; B) echo 2;; C) echo 3;; D|BCD) echo 4;; E) echo 5;; F) echo 6;; G) echo 7;; *) echo 99;; esac; }
 
 case "$NAME" in
   vision)        NEED=1; PHASE="A Architecture Vision" ;;
@@ -46,8 +40,7 @@ case "$NAME" in
   *) exit 0 ;;                                 # preliminary, lean-start, gate, change, requirements, status, anything else
 esac
 
-OVERRIDE="$(val override "$STATUS")"
-case "$OVERRIDE" in ""|none|None|TODO) OVERRIDE="" ;; esac
+OVERRIDE="$(override_reason)"
 if [ -n "$OVERRIDE" ]; then
   echo "ADM check: architect override is active ($OVERRIDE). /adm:$NAME allowed. Record what this override covered in adm-status.md."
   exit 0
